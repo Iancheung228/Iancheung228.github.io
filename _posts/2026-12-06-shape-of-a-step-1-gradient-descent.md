@@ -452,7 +452,11 @@ It's the same formula with $$\kappa$$ replaced by $$\sqrt\kappa$$. **Momentum be
 <details markdown="1">
 <summary><b>Exercise and caveats: check the circle, why 56 and not 35, noise, and optimality</b></summary>
 
-**Check the circle.** With $$\beta = 81/121$$ and $$\eta = 4/121$$, find the roots for $$\lambda = 1$$, $$\lambda = 100$$ and $$\lambda = 10$$. - $$\lambda = 1$$: $$1 + \beta - \eta = 198/121$$, and the discriminant $$(198/121)^2 - 4\cdot 81/121$$ is exactly zero. That gives a repeated root at $$9/11 \approx 0.818$$. - $$\lambda = 100$$: $$1+\beta-100\eta = -198/121$$, a repeated root at $$-0.818$$. - $$\lambda = 10$$: $$1+\beta-10\eta = 162/121$$, and $$(162/121)^2 < 4\beta$$, so the roots are complex, each of size $$\sqrt\beta \approx 0.818$$.
+**Check the circle.** With $$\beta = 81/121$$ and $$\eta = 4/121$$, find the roots for $$\lambda = 1$$, $$\lambda = 100$$ and $$\lambda = 10$$.
+
+- $$\lambda = 1$$: $$1 + \beta - \eta = 198/121$$, and the discriminant $$(198/121)^2 - 4\cdot 81/121$$ is exactly zero. That gives a repeated root at $$9/11 \approx 0.818$$.
+- $$\lambda = 100$$: $$1+\beta-100\eta = -198/121$$, a repeated root at $$-0.818$$.
+- $$\lambda = 10$$: $$1+\beta-10\eta = 162/121$$, and $$(162/121)^2 < 4\beta$$, so the roots are complex, each of size $$\sqrt\beta \approx 0.818$$.
 
 **Why 56 and not 35.** A factor of 0.818 per step alone predicts about 35 steps. But at the best tuning, the two extreme directions sit exactly on the window's edges, where the two roots meet. That's *critical damping*, the shock-absorber setting with just enough friction. A repeated root adds a factor that grows with $$t$$. Starting from rest, the steep direction follows exactly $$(1 + 20t/11)(-9/11)^t$$, and that growing factor costs about 20 extra steps.
 
@@ -462,7 +466,7 @@ It's the same formula with $$\kappa$$ replaced by $$\sqrt\kappa$$. **Momentum be
 
 **Noise.** Everything here uses exact gradients. With SGD, each gradient is a noisy mini-batch estimate, and the $$\sqrt\kappa$$ speed-up does not carry over in general[^3]. For small learning rates, momentum behaves much like plain SGD with a learning rate of $$\eta/(1-\beta)$$[^4].
 
-**Optimality.** The $$\sqrt\kappa$$ lower bound holds for standard gradient-based methods on high-dimensional problems[^5]. (On a tiny 2-weight bowl, conjugate gradient finishes in 2 steps.) Heavy-ball momentum reaches that rate on quadratic bowls like ours, but can fail on other smooth, strongly convex losses[^6]. Nesterov's accelerated method is the one that reaches it in general.
+**Optimality.** The $$\sqrt\kappa$$ lower bound holds for standard gradient-based methods on high-dimensional problems[^2]. (On a tiny 2-weight bowl, conjugate gradient finishes in 2 steps.) Heavy-ball momentum reaches that rate on quadratic bowls like ours, but can fail on other smooth, strongly convex losses[^5]. Nesterov's accelerated method is the one that reaches it in general.
 
 </details>
 
@@ -549,15 +553,14 @@ Sign descent throws away the gradient's size and moves every weight by the same 
 
 Why would throwing information away help, and why does a tilt ruin it? That's where Part 2 begins.
 
-For a beautiful interactive treatment of momentum, see Gabriel Goh's *Why Momentum Really Works*[^7].
+For a beautiful interactive treatment of momentum, see Gabriel Goh's *Why Momentum Really Works*[^6].
 
 [^1]: Boris Polyak, “Some methods of speeding up the convergence of iteration methods”, *USSR Computational Mathematics and Mathematical Physics* 4(5), 1964.
 [^2]: Yurii Nesterov, *Introductory Lectures on Convex Optimization: A Basic Course*, 2004, Section 2.1.4. The bound is for methods whose steps stay in the span of past gradients, on problems with more dimensions than steps.
 [^3]: [Rahul Kidambi, Praneeth Netrapalli, Prateek Jain, Sham Kakade, “On the insufficiency of existing momentum schemes for stochastic optimization”, ICLR 2018.](https://arxiv.org/abs/1803.05591)
 [^4]: [Kun Yuan, Bicheng Ying, Ali H. Sayed, “On the influence of momentum acceleration on online learning”, JMLR 17(192), 2016.](https://jmlr.org/papers/v17/16-157.html)
-[^5]: Yurii Nesterov, *Introductory Lectures on Convex Optimization: A Basic Course*, 2004, Section 2.1.4. The bound is for methods whose steps stay in the span of past gradients, on problems with more dimensions than steps.
-[^6]: [Laurent Lessard, Benjamin Recht, Andrew Packard, “Analysis and design of optimization algorithms via integral quadratic constraints”, SIAM Journal on Optimization, 2016.](https://arxiv.org/abs/1408.3595)
-[^7]: [Gabriel Goh, “Why Momentum Really Works”, Distill, 2017.](https://distill.pub/2017/momentum/)
+[^5]: [Laurent Lessard, Benjamin Recht, Andrew Packard, “Analysis and design of optimization algorithms via integral quadratic constraints”, SIAM Journal on Optimization, 2016.](https://arxiv.org/abs/1408.3595)
+[^6]: [Gabriel Goh, “Why Momentum Really Works”, Distill, 2017.](https://distill.pub/2017/momentum/)
 
 <!-- MathJax -->
 <script type="text/javascript"
