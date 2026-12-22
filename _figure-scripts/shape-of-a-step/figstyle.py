@@ -1,0 +1,98 @@
+r"""Shared figure style for the gradient-descent / momentum post.
+
+Colors come from the dataviz skill's default palette (light mode).
+Series convention across every figure:
+    gradient descent -> GD (blue, categorical slot 1)
+    momentum         -> MOM (orange, categorical slot 2)
+Text never wears a series color; it uses INK / INK2.
+Math uses matplotlib mathtext set in Inter ($w_0$, $\eta$), so symbols match the text face.
+"""
+from pathlib import Path
+
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+
+# ---- colors -------------------------------------------------------------
+GD = "#257de0"        # gradient descent (slot 1, blue)
+MOM = "#f47230"       # momentum (slot 2, orange)
+GD_LIGHT = "#6aabf1"  # lighter step of the GD ramp (step 300)
+GD_DARK = "#1757ac"   # darker step of the GD ramp (step 600)
+GD_WASH = "#e8f1fc"   # GD hue at ~10% on white, for shaded bands
+
+INK = "#191919"       # primary text / "true" quantities
+INK2 = "#666666"      # secondary text, axis ticks and titles
+GRID = "#e7e7e7"      # hairline gridlines, faint guides
+AXIS = "#c2c2c2"      # baselines / axis spines
+SURFACE = "#ffffff"
+
+# pale gray steps for filled loss contours: valley floor = white, walls darker
+CONTOUR_FILLS = ["#ffffff", "#f8f8f8", "#f2f2f2", "#ececec", "#e6e6e6", "#e0e0e0"]
+CONTOUR_LINE = "#d4d4d4"
+
+# ---- sizes ----------------------------------------------------------------
+WIDTH_1 = 7.0         # single-panel width, inches
+WIDTH_2 = 9.0         # two-panel width, inches
+FS = 11               # base font size (labels, annotations)
+FS_SMALL = 10         # tick labels
+LW = 2.0              # data lines
+LW_THIN = 1.0         # hairlines, connectors, thin paths
+MS = 4.5              # marker radius in points (markersize = 2*MS)
+
+DPI_PNG = 200
+
+FIG_DIR = Path(__file__).resolve().parent.parent / "figures"
+
+
+def apply():
+    mpl.rcParams.update({
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Inter", "DejaVu Sans"],
+        "font.size": FS,
+        "mathtext.fontset": "custom",
+        "mathtext.rm": "Inter",
+        "mathtext.it": "Inter:italic",
+        "mathtext.bf": "Inter:bold",
+        "mathtext.sf": "Inter",
+        "mathtext.cal": "Inter",
+        "text.color": INK,
+        "axes.labelcolor": INK2,
+        "axes.labelsize": FS,
+        "axes.edgecolor": AXIS,
+        "axes.linewidth": LW_THIN,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": False,
+        "axes.facecolor": SURFACE,
+        "figure.facecolor": SURFACE,
+        "xtick.color": AXIS,
+        "ytick.color": AXIS,
+        "xtick.labelcolor": INK2,
+        "ytick.labelcolor": INK2,
+        "xtick.labelsize": FS_SMALL,
+        "ytick.labelsize": FS_SMALL,
+        "xtick.major.size": 3,
+        "ytick.major.size": 3,
+        "xtick.major.width": LW_THIN,
+        "ytick.major.width": LW_THIN,
+        "lines.linewidth": LW,
+        "lines.solid_capstyle": "round",
+        "lines.solid_joinstyle": "round",
+        "lines.dash_capstyle": "round",
+        "legend.frameon": False,
+        "svg.fonttype": "path",       # text as outlines: SVG looks the same without Inter installed
+        "axes.unicode_minus": True,
+    })
+
+
+def dot(ax, x, y, color, size=MS, zorder=5, **kw):
+    """Filled marker with a 2px surface ring (dataviz mark spec)."""
+    ax.plot(x, y, "o", ms=2 * size, mfc=color, mec=SURFACE, mew=1.5,
+            zorder=zorder, **kw)
+
+
+def save(fig, name):
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIG_DIR / f"{name}.svg", bbox_inches="tight", pad_inches=0.05)
+    fig.savefig(FIG_DIR / f"{name}.png", dpi=DPI_PNG, bbox_inches="tight",
+                pad_inches=0.05)
+    print(f"saved {FIG_DIR / name}.svg/.png")
