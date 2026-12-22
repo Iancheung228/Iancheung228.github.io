@@ -193,11 +193,11 @@ Here is what each range of factors does to a weight that starts at 1:
 
 | Factor | Example | Weight after 0, 1, 2, 3 steps | What happens |
 | --- | --- | --- | --- |
-| between 0 and 1 | 0.5 | \(1 \to 0.5 \to 0.25 \to 0.125\) | shrinks smoothly toward the minimum |
-| exactly 0 | 0 | \(1 \to 0 \to 0 \to 0\) | lands on the minimum in one step |
-| between −1 and 0 | −0.5 | \(1 \to -0.5 \to 0.25 \to -0.125\) | overshoots and flips sign every step, but still shrinks: a zigzag |
-| exactly −1 | −1 | \(1 \to -1 \to 1 \to -1\) | bounces between 1 and −1 forever |
-| bigger than 1 in size | −2 | \(1 \to -2 \to 4 \to -8\) | grows every step and blows up |
+| between 0 and 1 | 0.5 | $$1 \to 0.5 \to 0.25 \to 0.125$$ | shrinks smoothly toward the minimum |
+| exactly 0 | 0 | $$1 \to 0 \to 0 \to 0$$ | lands on the minimum in one step |
+| between −1 and 0 | −0.5 | $$1 \to -0.5 \to 0.25 \to -0.125$$ | overshoots and flips sign every step, but still shrinks: a zigzag |
+| exactly −1 | −1 | $$1 \to -1 \to 1 \to -1$$ | bounces between 1 and −1 forever |
+| bigger than 1 in size | −2 | $$1 \to -2 \to 4 \to -8$$ | grows every step and blows up |
 
 **The factor's size decides whether that weight converges and, if it does, how fast: below 1 it shrinks, and the closer to 0, the faster. Its sign decides the path: a negative factor overshoots every step, which is the zigzag.**
 
