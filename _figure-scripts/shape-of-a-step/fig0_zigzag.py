@@ -49,10 +49,10 @@ ax.plot(p[1:, 0], p[1:, 1], "o", ms=3.6, mfc=fs.GD, mec=fs.SURFACE, mew=0.8, zor
 fs.dot(ax, *w0, fs.INK, zorder=5)
 ax.text(w0[0] + 0.35, w0[1] + 0.05, "start", ha="left", va="bottom")
 ax.plot(0, 0, marker="+", ms=11, mew=1.8, color=fs.INK, zorder=5)
-ax.text(-0.3, -0.12, "minimum", ha="right", va="top")
+ax.text(-0.3, -0.12, "minimizer $w^*$", ha="right", va="top")
 
 ax.text(-10.6, -1.22,
-        f"after {N_SHOW} steps, still far from the minimum; "
+        f"after {N_SHOW} steps, still far from the minimizer; "
         f"{k_1000} steps to get 1000× closer",
         ha="left", va="bottom", color=fs.INK)
 
@@ -60,8 +60,8 @@ ax.set_xlim(*xlim)
 ax.set_ylim(*ylim)
 ax.set_xticks([-10, -5, 0, 5, 10])
 ax.set_yticks([-1, 0, 1])
-ax.set_xlabel("$w_1$  (flat direction)")
-ax.set_ylabel("$w_2$  (steep direction)")
+ax.set_xlabel("flat weight $w_1$")
+ax.set_ylabel("steep weight $w_2$")
 ax.text(11, 1.3, "vertical axis stretched", ha="right", va="bottom", color=fs.INK2,
         fontsize=fs.FS_SMALL)
 

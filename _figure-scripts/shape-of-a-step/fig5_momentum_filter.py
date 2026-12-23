@@ -39,8 +39,8 @@ print(f"alternating |v| within 1% of its limit from step {k_settle}")
 
 fig, axes = plt.subplots(1, 2, figsize=(fs.WIDTH_2, 3.9), sharey=True)
 panels = [
-    (axes[0], g_steady, v_steady, "Steady push: gradients agree"),
-    (axes[1], g_alt, v_alt, "Flipping push: gradients disagree"),
+    (axes[0], g_steady, v_steady, "Gradient keeps its sign (flat weight)"),
+    (axes[1], g_alt, v_alt, "Gradient flips sign (steep weight)"),
 ]
 for ax, g, v, title in panels:
     ax.axhline(0, color=fs.AXIS, lw=fs.LW_THIN, zorder=1)
@@ -54,7 +54,7 @@ for ax, g, v, title in panels:
 # left panel
 a = axes[0]
 a.axhline(lim_steady, color=fs.MOM, lw=fs.LW_THIN, ls=(0, (4, 3)), zorder=1)
-a.text(T, lim_steady + 0.12, "momentum v ≈ 3.0: consistent, so bigger steps",
+a.text(T, lim_steady + 0.12, "running sum v ≈ 3.0: bigger steps",
        ha="right", va="bottom")
 a.text(T, 1.12, "gradient g = 1", ha="right", va="bottom", color=fs.INK2)
 
@@ -63,7 +63,7 @@ b = axes[1]
 for s in (1, -1):
     b.axhline(s * lim_alt, color=fs.MOM, lw=fs.LW_THIN, ls=(0, (4, 3)), zorder=1)
 b.text(T, 1.12, "gradient flips ±1", ha="right", va="bottom", color=fs.INK2)
-b.text(T, 1.75, "momentum v ≈ ±0.6: flipping, so smaller steps", ha="right", va="center")
+b.text(T, 1.75, "running sum v ≈ ±0.6: smaller steps", ha="right", va="center")
 
 axes[0].set_ylim(-1.35, 3.55)
 axes[0].set_yticks([-1, 0, 1, 2, 3])

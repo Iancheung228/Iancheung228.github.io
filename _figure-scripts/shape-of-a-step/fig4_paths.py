@@ -74,23 +74,23 @@ for ax, path, color, title, k in panels:
     ax.plot(path[:, 0], path[:, 1], color=color, lw=fs.LW_THIN, zorder=2, alpha=0.9)
     ax.plot(path[1:, 0], path[1:, 1], "o", ms=3.6, mfc=color, mec=fs.SURFACE, mew=0.8,
             zorder=3)
-    # start and minimum
+    # start and minimizer
     fs.dot(ax, *w0, fs.INK, zorder=5)
     ax.text(w0[0] + 0.04, w0[1], "start", ha="left", va="center")
     ax.plot(0, 0, marker="+", ms=11, mew=1.8, color=fs.INK, zorder=5)
-    ax.text(-0.03, -0.22, "minimum", ha="right", va="top")
+    ax.text(-0.03, -0.22, "$w^*$", ha="right", va="top")
 
     ax.set_title(title, loc="left", fontsize=fs.FS, color=fs.INK, pad=26)
-    ax.text(0, 1.03, rf"$\|w\| < \|w_0\|\,/\,1000$ after {k} steps",
+    ax.text(0, 1.03, rf"$\|w^{{(t)}}\| < \|w^{{(0)}}\|\,/\,1000$ after {k} steps",
             transform=ax.transAxes, ha="left", va="bottom", color=fs.INK2)
     ax.set_xlim(*xlim)
     ax.set_ylim(*ylim)
     ax.set_xticks([0, 0.5, 1])
     ax.set_xticklabels(["0", "0.5", "1"])
-    ax.set_xlabel("$w_1$  (flat direction)")
+    ax.set_xlabel("flat weight $w_1$")
 
 axes[0].set_yticks([-4, -2, 0, 2, 4])
-axes[0].set_ylabel("$w_2$  (steep direction)")
+axes[0].set_ylabel("steep weight $w_2$")
 axes[1].tick_params(axis="y", left=False)
 axes[1].spines["left"].set_visible(False)
 axes[0].text(1.18, -3.9, f"first {N_SHOW} steps shown", ha="right", va="bottom",

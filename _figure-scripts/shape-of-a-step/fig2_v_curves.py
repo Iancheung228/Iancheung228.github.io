@@ -59,7 +59,7 @@ ax.annotate("flat weight: under the ceiling its factor\nstays above 0.5, so it s
             bbox=dict(boxstyle="square,pad=0.2", fc=fs.SURFACE, ec="none"),
             arrowprops=dict(arrowstyle="-", color=fs.INK2, lw=fs.LW_THIN, shrinkA=2, shrinkB=3))
 fs.dot(ax, eta_star, f_star, fs.INK, zorder=7)
-ax.annotate("best η = 0.4: both factors 0.6", xy=(eta_star, f_star), xytext=(0.62, 0.72),
+ax.annotate("best η = 0.4: both |factors| 0.6", xy=(eta_star, f_star), xytext=(0.62, 0.72),
             ha="left", va="center", bbox=dict(boxstyle="square,pad=0.2", fc=fs.SURFACE, ec="none"),
             arrowprops=dict(arrowstyle="-", color=fs.INK2, lw=fs.LW_THIN, shrinkA=2, shrinkB=6))
 
@@ -70,6 +70,6 @@ ax.set_xticklabels(["0", "0.4", "0.5", "1", "1.5", "2"])
 ax.set_yticks([0, 0.6, 1, 1.5])
 ax.set_yticklabels(["0", "0.6", "1", "1.5"])
 ax.set_xlabel("learning rate η")
-ax.set_ylabel("per-step factor")
+ax.set_ylabel("|factor| per step")
 
 fs.save(fig, "fig2_v_curves")

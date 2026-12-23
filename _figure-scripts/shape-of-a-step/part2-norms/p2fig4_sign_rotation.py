@@ -2,13 +2,17 @@
 
 L(w) = 1/2 w^T H w with H = R diag(1, 100) R^T, R a rotation by 0 deg (left) or 30 deg (right).
 Same weights in both panels: w = R30 (0.9, 0.05) = (0.754, 0.493).
-Left  (aligned): g = (0.75, 49.3), sign(g) = sign(w) = (+, +), step -sign(g) = (-1, -1):
+Left  (H diagonal): g = (0.75, 49.3), sign(g) = sign(w) = (+, +), step -sign(g) = (-1, -1):
                  both weights move toward 0.
-Right (rotated): g = (-1.72, 4.78), sign(g) = (-, +), step = (+1, -1): w1 moves AWAY from 0.
+Right (tilted 30 deg): g = (-1.72, 4.78), sign(g) = (-, +), step = (+1, -1): w1 moves AWAY from 0.
                  The steep eigenvector decides the sign of both entries.
 Each panel: level sets (grey, the one through w darker), the Hessian's eigenvectors through w*
 (black, labelled flat / steep), the max-norm unit ball around w (dashed square), sign descent's
 step to a corner (magenta), and the direction toward w* (green).
+Right panel only: gradient descent's step direction -g (blue), drawn at the same length as the
+sign step, so the reader can compare the two angles to the direction toward w*.
+Angles from the direction toward w* (asserted below): left sign 12 deg; right sign 102 deg,
+gradient descent 77 deg.
 """
 import numpy as np
 import matplotlib.pyplot as plt
@@ -44,9 +48,9 @@ X, Y = np.meshgrid(np.linspace(*XL, 600), np.linspace(*YL, 600))
 P = np.stack([X, Y], -1)
 
 panels = (
-    (axes[0], 0, "Lined up with the axes: $H$ diagonal",
+    (axes[0], 0, "$H$ diagonal: its eigenvectors are the axes",
      "step $-$sign$(g)$ = $(-1,-1)$: both weights move toward 0"),
-    (axes[1], 30, "Rotated by 30°: $H$ not diagonal",
+    (axes[1], 30, "Bowl tilted by 30°: $H$ not diagonal",
      "step $-$sign$(g)$ = $(+1,-1)$: $w_1$ moves away from 0"),
 )
 for ax, deg, title, sub in panels:
@@ -58,6 +62,10 @@ for ax, deg, title, sub in panels:
     print(f"{deg:2d} deg: g = {g.round(2)}, step = {step}, "
           f"angle(step, toward w*) = {angle(step, -w):.1f} deg, "
           f"angle(-g, toward w*) = {angle(-g, -w):.1f} deg")
+    a_sign, a_gd = round(angle(step, -w)), round(angle(-g, -w))
+    assert (deg, a_sign) in ((0, 12), (30, 102)), a_sign
+    if deg == 30:
+        assert a_gd == 77 and np.allclose(g.round(2), [-1.72, 4.78]), (a_gd, g)
     Lg = 0.5 * np.einsum("...i,ij,...j->...", P, H, P)
     # level sets: a few faint ones, the one through w darker
     ax.contour(X, Y, Lg, levels=Lw * np.array([0.04, 0.16, 0.36, 0.64]),
@@ -81,6 +89,14 @@ for ax, deg, title, sub in panels:
     ax.annotate("", xy=w + unit(-w) * 0.5, xytext=w,
                 arrowprops=dict(arrowstyle="-|>", color=DESIRED, lw=4.0, alpha=0.45,
                                 mutation_scale=18, shrinkA=6, shrinkB=0), zorder=3)
+    # gradient descent's step direction (right panel only), same length as the sign step
+    if deg == 30:
+        end_gd = w + unit(-g) * S * np.sqrt(2)
+        ax.annotate("", xy=end_gd, xytext=w,
+                    arrowprops=dict(arrowstyle="-|>", color=fs.GD, lw=2.4, mutation_scale=15,
+                                    shrinkA=6, shrinkB=0), zorder=5)
+        ax.text(end_gd[0] - 0.05, end_gd[1] + 0.02, f"gradient\ndescent ({a_gd}°)", color=fs.INK,
+                fontsize=fs.FS_SMALL, ha="right", va="top", multialignment="right", bbox=BOX, linespacing=1.2, zorder=6)
     # sign descent's step
     end = w + S * step
     ax.annotate("", xy=end, xytext=w,
@@ -92,11 +108,11 @@ for ax, deg, title, sub in panels:
     ax.text(0.05, -0.06, "$w^*$", ha="left", va="top", bbox=BOX, zorder=6)
     # direct labels
     if deg == 0:
-        ax.text(end[0] + 0.04, end[1] - 0.04, "sign descent", color=fs.INK, fontsize=fs.FS_SMALL,
+        ax.text(end[0] + 0.04, end[1] - 0.04, f"sign descent ({a_sign}°)", color=fs.INK, fontsize=fs.FS_SMALL,
                 ha="left", va="top", zorder=6)
     else:
-        ax.text(end[0], end[1] - 0.05, "sign descent", color=fs.INK, fontsize=fs.FS_SMALL,
-                ha="center", va="top", zorder=6)
+        ax.text(end[0] - 0.07, end[1] - 0.04, f"sign descent\n({a_sign}°)", color=fs.INK, fontsize=fs.FS_SMALL,
+                ha="left", va="top", linespacing=1.2, zorder=6)
     head = w + unit(-w) * 0.5
     ax.text(head[0] - 0.05, head[1], "toward $w^*$", color=fs.INK2, bbox=BOX, fontsize=fs.FS_SMALL,
             ha="right", va="center", zorder=6)

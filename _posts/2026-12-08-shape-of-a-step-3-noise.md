@@ -155,7 +155,7 @@ After 100 steps the weight has moved $$8\eta$$ downhill on average, give or take
 
 The average progress grows in proportion to $$k$$, but the standard deviation only in proportion to $$\sqrt k$$, so with enough steps the progress wins. At $$s = 0.1$$ the two are equal after about 157 steps (for small $$s$$, about $$\pi/(2s^2)$$).
 
-**Moving costs something, right or wrong.** So far we measured how far the weight moves. What matters is the loss. Take the loss to be quadratic along this weight, with curvature $$\lambda > 0$$. Then Part 1's Taylor forecast is exact: a change $$\Delta$$ of the weight changes the loss by
+**Moving costs something, right or wrong.** So far we measured how far the weight moves. What matters is the loss. Take the loss to be quadratic along this weight, with curvature $$\lambda > 0$$. Then Part 1's second-order Taylor model is exact: a change $$\Delta$$ of the weight changes the loss by
 
 $$
 \Delta L = \underbrace{\bar g\,\Delta}_{\text{slope term}} + \underbrace{\tfrac{1}{2}\lambda\,\Delta^2}_{\text{curvature term}} .
@@ -422,8 +422,8 @@ Every optimizer in this series answers two questions. **Memory:** is the gradien
 
 |  | Euclidean norm | H-norm | Per-weight norms (max norm, $$\lVert\cdot\rVert_D$$) |
 | --- | --- | --- | --- |
-| **Current reading** | gradient descent | Newton | sign descent, RMSProp |
-| **Running average (momentum)** | momentum |  | Adam (and Lion) |
+| **Current gradient only** | gradient descent | Newton | sign descent, RMSProp |
+| **Past gradients too** | momentum (running sum) | — | Adam (and Lion) |
 
 Adam sits in the corner: memory from momentum, and a per-weight norm from RMSProp. And every per-weight norm measures each weight on its own, as if it had nothing to do with the others.
 

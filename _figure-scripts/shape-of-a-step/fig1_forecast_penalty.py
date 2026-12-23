@@ -1,4 +1,10 @@
-"""Figure 1: the linear forecast has no bottom; adding a penalty makes a bowl, and GD steps to its bottom.
+"""Figure 1: the linear forecast has no minimizer; adding the penalty gives a quadratic in the step,
+and gradient descent steps to its minimizer.
+
+Labels follow the series glossary: the current point is w (not w0); the horizontal axis is the
+point w + Delta after a step Delta; the penalty is 1/(2 eta) Delta^2; "bowl" is reserved for the
+loss, so the forecast + penalty curve is called a quadratic, and its lowest point its minimizer.
+(The code keeps the variable name w0 for the current point.)
 
 True loss   L(w) = 0.5 w^2 + 0.1 w^4
 Current     w0 = 1.5
@@ -46,18 +52,18 @@ for ax in (axL, axR):
     ax.set_yticks([])
     ax.set_xticks([])
     ax.spines["left"].set_visible(False)
-    ax.set_xlabel("$w$", labelpad=4)
+    ax.set_xlabel("$w + \\Delta$", labelpad=4)
 axL.text(-1.2, 1.05, "true loss", color=fs.INK2, ha="left", va="bottom")
 axR.text(-1.2, 1.05, "true loss", color=fs.INK2, ha="left", va="bottom")
 
 # ---- left: forecast alone ---------------------------------------------------
 axL.plot(w, tangent, color=fs.INK, lw=1.8, ls=(0, (4, 3)), zorder=2)
 fs.dot(axL, w0, L0, fs.INK, zorder=6)
-axL.text(w0 + 0.08, L0 - 0.1, "$w_0$", ha="left", va="top")
+axL.text(w0 + 0.08, L0 - 0.1, "$w$", ha="left", va="top")
 axL.annotate("", xy=(0.0, L0 + g0 * (0.0 - w0)), xytext=(0.15, L0 + g0 * (0.15 - w0)),
              arrowprops=dict(arrowstyle="-|>", color=fs.INK, lw=1.4, mutation_scale=13,
                              shrinkA=0, shrinkB=0), zorder=4)
-axL.text(0.55, -1.9, "linear forecast:\nkeeps going down,\nno bottom", ha="left", va="center",
+axL.text(0.55, -1.9, "linear forecast:\nkeeps going down,\nno minimizer", ha="left", va="center",
          color=fs.INK, linespacing=1.35)
 axL.set_title("1. Forecast alone", loc="left", fontsize=fs.FS, color=fs.INK, pad=6)
 
@@ -69,12 +75,12 @@ axR.annotate("", xy=(w_step, model_min), xytext=(w0, L0),
                              mutation_scale=12, connectionstyle="arc3,rad=0.35"), zorder=5)
 fs.dot(axR, w0, L0, fs.INK, zorder=6)
 fs.dot(axR, w_step, model_min, fs.GD, zorder=6)
-axR.text(w0 + 0.08, L0 - 0.1, "$w_0$", ha="left", va="top")
-axR.annotate("gradient descent's step\n= bottom of the bowl", xy=(w_step, model_min),
+axR.text(w0 + 0.08, L0 - 0.1, "$w$", ha="left", va="top")
+axR.annotate("gradient descent's step\n= minimizer of forecast + penalty", xy=(w_step, model_min),
              xytext=(-1.2, -1.0), ha="left", va="center", color=fs.INK, linespacing=1.35,
              arrowprops=dict(arrowstyle="-", color=fs.INK2, lw=fs.LW_THIN, shrinkA=4, shrinkB=7))
-axR.text(-0.05, 3.85, "forecast + penalty $\\frac{1}{2\\eta}(w - w_0)^2$",
+axR.text(-0.05, 3.85, "forecast + penalty $\\frac{1}{2\\eta}\\Delta^2$",
          ha="left", va="center", color=fs.INK)
-axR.set_title("2. Forecast + penalty: a bowl", loc="left", fontsize=fs.FS, color=fs.INK, pad=6)
+axR.set_title("2. Forecast + penalty: a quadratic in $\\Delta$", loc="left", fontsize=fs.FS, color=fs.INK, pad=6)
 
 fs.save(fig, "fig1_forecast_penalty")
