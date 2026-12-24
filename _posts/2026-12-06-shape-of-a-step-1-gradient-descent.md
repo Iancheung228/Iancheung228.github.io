@@ -17,7 +17,7 @@ Part 1 starts at the beginning. We look at gradient descent, find its biggest we
 1. [The setup used throughout the series](#the-setup)
 2. [Gradient descent, and the model of the loss it minimizes](#gradient-descent)
 3. [Why one learning rate can't fit two curvatures](#one-learning-rate-two-curvatures)
-4. [Momentum: how memory turns κ into √κ](#momentum)
+4. [Momentum: a step with memory](#momentum)
 5. [Newton: using the real curvature](#newton-using-the-real-curvature)
 6. [What's left, and a first look at sign descent](#whats-left-and-a-first-look-at-sign-descent)
 
@@ -232,7 +232,7 @@ $$
 
 </div>
 
-For the gentle bowl, $$\kappa = 4$$ gives the factor 0.6. For ours, $$\kappa = 100$$: the best $$\eta$$ is $$2/101$$, the factor is $$99/101 \approx 0.980$$, and that is the 346 steps. Each step removes only about $$2/\kappa$$ of what's left, so the step count grows like $$\kappa$$.
+For our bowl, $$\kappa = 100$$: the best $$\eta$$ is $$2/101$$, the factor is $$99/101 \approx 0.980$$, and that is the 346 steps. Each step removes only about $$2/\kappa$$ of what's left, so the step count grows like $$\kappa$$.
 
 Look at that best learning rate. $$2/101$$ is almost double the "natural" $$1/100$$ for the steep weight, and 1% below $$0.02$$, past which it explodes. Its factor is $$1 - 200/101 \approx -0.98$$: it overshoots 0 and flips sign every step, barely shrinking. **That is why gradient descent zigzags: its fastest setting holds the steep direction at the edge of blowing up, so that the flat direction can crawl a little faster.**
 
@@ -247,9 +247,7 @@ Gradient descent uses only the newest gradient. Can the ones it has already seen
 - The steep weight's gradient flips sign every step: up, down, up, down. That's the zigzag.
 - The flat weight's gradient points the same way every step. That's the slow progress along the valley.
 
-**Pause and predict:** what if each step added up the last several gradients, instead of using only the newest one?
-
-That is **momentum**, Polyak's "heavy ball" method from 1964[^1]. It keeps a running sum $$v$$ of past gradients, multiplying the older ones by $$\beta$$ (between 0 and 1) every step, and steps along it:
+So what if each step added up the last several gradients, instead of using only the newest one? That is **momentum**, Polyak's "heavy ball" method from 1964[^1]. It keeps a running sum $$v$$ of past gradients, multiplying the older ones by $$\beta$$ (between 0 and 1) every step, and steps along it:
 
 <div class="box-algorithm" markdown="1">
 
@@ -283,19 +281,21 @@ The running sum also filters gradients by how consistently they point one way: a
 ![Momentum as a filter](/assets/posts/shape-of-a-step/fig5_momentum_filter.svg)
 *The running sum v ← βv + g, with β = 81/121 ≈ 0.67, fed a gradient of fixed magnitude that keeps its sign (flat weight) or flips sign (steep weight). The first builds v up to about 3 gradients; the second holds it near ±0.6.*
 
-So the prediction seems to be: the zigzag cancels, the path smooths out, and we get there faster. Let's run it, with the settings derived in the Extra below ($$\beta = 81/121 \approx 0.67$$, $$\eta = 4/121 \approx 0.033$$).
+You might expect the zigzag to cancel, the path to smooth out, and the trip to get faster. Let's run it, with the settings derived in the Extra below ($$\beta = 81/121 \approx 0.67$$, $$\eta = 4/121 \approx 0.033$$).
 
 ![Gradient descent vs momentum paths](/assets/posts/shape-of-a-step/fig4_paths.svg)
 *The first 56 steps of each, from the same start, at each method's best settings. Gradient descent is still crawling along the flat weight w₁; momentum has reached w\*, after swinging much harder in the steep weight w₂.*
 
-Momentum gets 1000 times closer in 56 steps instead of 346. But look at the path. It isn't smoother at all. It swings **harder** across the valley, out to $$\lvert w_2 \rvert \approx 3.7$$, before it settles. What happened to "the zigzag cancels"?
+Momentum gets 1000 times closer in 56 steps instead of 346. But look at the path. It isn't smoother at all. It swings **harder** across the valley before it settles. So what happened to the zigzag cancelling?
 
 The filter wasn't spent on smoothing the path. It was spent on buying a bigger learning rate. Momentum's $$\eta = 0.033$$ would make plain gradient descent explode (its limit was 0.02). But the steep weight's gradient flips, so its effective learning rate is only $$\eta/(1+\beta) = 2/101$$, exactly gradient descent's best. It blows up when that exceeds $$2/\lambda$$, that is, when $$\eta\lambda > 2(1+\beta)$$, and the tuned $$\eta$$ sits about 1% inside that edge, just as gradient descent's did. The flat weight's gradient keeps its sign, so it gets $$\eta/(1-\beta) = 0.1$$, five times what gradient descent could afford.
 
-The effective-learning-rate argument is approximate: it would give the flat weight a factor of $$1 - 0.1 = 0.9$$. The exact answer is better. With momentum each direction has two factors whose product is always $$\beta$$; at the tuned setting both have absolute value $$\sqrt\beta = 9/11 \approx 0.818$$, whatever the curvature, instead of gradient descent's worst 0.980. That is gradient descent's formula $$(\kappa-1)/(\kappa+1)$$ with $$\kappa$$ replaced by $$\sqrt\kappa$$; the Extra shows why.
+The effective-learning-rate argument is approximate; the exact accounting, and why the cost then grows like $$\sqrt\kappa$$ instead of $$\kappa$$, is folded below.
 
-<details class="extra-section" id="why-the-cost-falls-from-κ-to-κ" markdown="1">
-<summary><b>Extra: why the cost falls from κ to √κ</b></summary>
+<details class="extra-section" id="exactly-how-much-momentum-helps" markdown="1">
+<summary><b>Extra: exactly how much momentum helps</b></summary>
+
+The effective-learning-rate argument would give the flat weight a factor of $$1 - 0.1 = 0.9$$. The exact answer is better. With momentum each direction has two factors whose product is always $$\beta$$; at the tuned setting both have absolute value $$\sqrt\beta = 9/11 \approx 0.818$$, whatever the curvature, instead of gradient descent's worst 0.980. That is gradient descent's formula $$(\kappa-1)/(\kappa+1)$$ with $$\kappa$$ replaced by $$\sqrt\kappa$$ Here is why.
 
 **Position and last step.** Without momentum, where a weight goes next depends only on where it is now. Its state is one number, its position, so each step multiplies it by one factor. With momentum it also matters how the weight was moving, its last step. Two numbers of state means **two** factors.
 
@@ -379,7 +379,7 @@ It's the same formula with $$\kappa$$ replaced by $$\sqrt\kappa$$. **Momentum be
 
 </details>
 
-Gabriel Goh's *Why Momentum Really Works*[^6] is a beautiful interactive treatment. **Momentum's cost grows like $$\sqrt\kappa$$ instead of $$\kappa$$.**
+Gabriel Goh's *Why Momentum Really Works*[^6] is a beautiful interactive treatment. **Memory gives the flat weight, whose gradient keeps its sign, a much bigger effective learning rate, while the steep weight stays at the edge.**
 
 ---
 
@@ -431,10 +431,7 @@ Gradient descent doesn't care: in $$u$$ the gradient is $$Rg$$, so its step is $
 
 ## 6. What's left, and a first look at sign descent <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#whats-left-and-a-first-look-at-sign-descent}
 
-How much does the gap matter, and is there another cheap way to close it? The bowls near a network's minimizers often have a very large $$\kappa$$, and gradient descent's cost grows like $$\kappa$$ while momentum's grows like $$\sqrt\kappa$$, so momentum's advantage grows like $$\sqrt\kappa$$.
-
-![Cost against condition number](/assets/posts/shape-of-a-step/fig6_cost_vs_kappa.svg)
-*Steps to get 1000 times closer against κ, on log scales: gradient descent's cost grows like κ, momentum's like √κ, and Newton's stays at one step.*
+Where does this leave us? Here are the four methods side by side.
 
 |  | What it knows about curvature | Extra memory | Steps on our bowl |
 | --- | --- | --- | --- |
@@ -456,7 +453,12 @@ Compare gradient descent's and Newton's models. Gradient descent minimizes the f
 
 </div>
 
-Sign descent throws away the magnitudes of the gradient's entries and moves every weight by the same amount, $$\eta$$. When $$H$$ is diagonal with positive curvatures, $$g_i = \lambda_i w_i$$ has the sign of $$w_i$$, so each weight simply moves toward 0 by $$\eta$$, whatever its curvature. A fixed $$\eta$$ would end up hopping around 0, so we halve it every step: $$\eta = 1/2, 1/4, 1/8, \dots$$. From any start with every $$\lvert w_i \rvert \le 1$$, this bisects each weight: $$\lvert w_i^{(t)} \rvert \le 2^{-t}$$, at any $$\kappa$$. The schedule uses the starting distance, not the curvature.[^7] Tilt the bowl by 30° and $$\mathrm{sign}(g)$$ no longer equals $$\mathrm{sign}(w)$$, so the bisection argument fails; even the best schedule we found then loses. **When $$H$$ is diagonal, sign descent's cost does not depend on $$\kappa$$ at all; tilt the bowl and it becomes slower than gradient descent.**
+Sign descent throws away the magnitudes of the gradient's entries and moves every weight by the same amount, $$\eta$$. When $$H$$ is diagonal with positive curvatures, $$g_i = \lambda_i w_i$$ has the sign of $$w_i$$, so each weight simply moves toward 0 by $$\eta$$, whatever its curvature. A fixed $$\eta$$ would end up hopping around 0, so we halve it every step: $$\eta = 1/2, 1/4, 1/8, \dots$$. From any start with every $$\lvert w_i \rvert \le 1$$, this bisects each weight: $$\lvert w_i^{(t)} \rvert \le 2^{-t}$$, at any $$\kappa$$. The schedule uses the starting distance, not the curvature.[^7] Here is what that looks like, and what a tilt does to it.
+
+![Sign descent and gradient descent on the diagonal and the tilted bowl](/assets/posts/shape-of-a-step/fig7_sign_tilt.svg)
+*With H diagonal, sign descent (magenta) reaches w\* in a handful of steps while gradient descent (blue) zigzags; tilt the bowl 30° and sign descent falls behind gradient descent, whose progress is the same on both bowls. Right: the largest distance to w\* from each step on, on a log scale.*
+
+Tilted, $$\mathrm{sign}(g)$$ is no longer $$\mathrm{sign}(w)$$, and the bisection argument fails. **When $$H$$ is diagonal, sign descent's cost does not depend on $$\kappa$$ at all; tilt the bowl and it becomes slower than gradient descent.**
 
 When can throwing the magnitudes away help in general, and why does a tilt ruin it? That's where Part 2 begins.
 

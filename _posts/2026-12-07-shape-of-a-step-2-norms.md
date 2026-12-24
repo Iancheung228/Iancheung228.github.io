@@ -8,16 +8,17 @@ date: 2026-12-07
 
 *The point of this post: an optimizer's step depends on how it measures the size of a step. Change that measure, a norm, and the same gradient gives a different step. This one idea explains why throwing information away can beat gradient descent, and why rotating the coordinates takes that advantage away again.*
 
-[Part 1](/2026/12/06/shape-of-a-step-1-gradient-descent.html) ended on two observations about **sign descent**, $$w \leftarrow w - \eta\,\mathrm{sign}(g)$$, on our bowl $$L = \tfrac{1}{2}(w_1^2 + 100\, w_2^2)$$ (notation as in [Part 1](/2026/12/06/shape-of-a-step-1-gradient-descent.html#the-setup); here $$g = (w_1,\ 100\, w_2)$$, $$H = \mathrm{diag}(1, 100)$$, $$\kappa = 100$$): its cost does not depend on κ at all, while gradient descent's grows like κ, yet after a 30° tilt, which gradient descent does not notice, it becomes slower than gradient descent. Part 1 also found that gradient descent and Newton's method differ only in how the penalty measures the step's size. Sign descent matters beyond this bowl: Adam with its averages and $$\epsilon$$ switched off is sign descent, so this post is about the optimizer most readers use (Part 3 shows it). So what if we measure the step differently?
+[Part 1](/2026/12/06/shape-of-a-step-1-gradient-descent.html) ended on two observations about **sign descent**, $$w \leftarrow w - \eta\,\mathrm{sign}(g)$$, on our bowl $$L = \tfrac{1}{2}(w_1^2 + 100\, w_2^2)$$ (notation as in [Part 1](/2026/12/06/shape-of-a-step-1-gradient-descent.html#the-setup); here $$g = (w_1,\ 100\, w_2)$$, $$H = \mathrm{diag}(1, 100)$$, $$\kappa = 100$$): its cost does not depend on κ at all, while gradient descent's grows like κ; yet tilt the bowl by 30°, which gradient descent does not notice, and sign descent becomes slower than gradient descent, as Part 1's last figure showed. Part 1 also found that gradient descent and Newton's method differ only in how the penalty measures the step's size. Sign descent matters beyond this bowl: Adam with its averages and $$\epsilon$$ switched off is sign descent, so this post is about the optimizer most readers use (Part 3 shows it). So what if we measure the step differently?
 
 ---
 
 ## In this post, we will go over: {#in-this-post-we-will-go-over}
 
 1. [Steepest descent under a norm: one derivation that gives gradient descent, Newton and sign descent](#steepest-descent-under-a-norm)
-2. [Question 1: why can throwing away the gradient's magnitudes help?](#question-1-why-throwing-away-the-magnitudes-helps)
-3. [Question 2: why does a tilt hurt sign descent but not gradient descent?](#question-2-why-a-tilt-hurts-sign-descent)
-4. [Where this leaves us](#where-this-leaves-us)
+2. [Changing coordinates is changing the norm: Newton is gradient descent in the coordinates that make the bowl round](#changing-coordinates-is-changing-the-norm)
+3. [Question 1: why can throwing away the gradient's magnitudes help?](#question-1-why-throwing-away-the-magnitudes-helps)
+4. [Question 2: why does a tilt hurt sign descent but not gradient descent?](#question-2-why-a-tilt-hurts-sign-descent)
+5. [Where this leaves us](#where-this-leaves-us)
 
 ---
 
@@ -54,7 +55,7 @@ the direction of size 1 that decreases the linear forecast the most. Whatever th
 
 So $$d^\ast$$ is the point of the unit ball that reaches furthest in the direction of $$-g$$, and the shape of the unit ball decides where that point is.
 
-**Pause and predict:** before reading each row below, predict where $$d^\ast$$ lands on that unit ball. In each figure the dashed grey arrow is $$-g$$, the same in all three, and the black arrow is $$d^\ast$$.
+In each figure below, the dashed grey arrow is $$-g$$, the same in all three, and the black arrow is $$d^\ast$$.
 
 <div class="fig-row" markdown="1">
 
@@ -148,11 +149,11 @@ In short: **gradient descent, Newton and sign descent are steepest descent under
 
 ---
 
-## 2. Question 1: why throwing away the magnitudes helps <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#question-1-why-throwing-away-the-magnitudes-helps}
+## 2. Changing coordinates is changing the norm <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#changing-coordinates-is-changing-the-norm}
 
-How can sign descent, which keeps only the signs of the gradient's entries, have a cost that does not depend on κ at all, when gradient descent's grows like κ? Before sign descent, let's look at a simpler way to make the 100 disappear.
+Newton's method reaches our bowl's minimizer in one step. Can we see it as plain gradient descent, only in better coordinates?
 
-### A change of units
+### Rescaling: a round bowl
 
 Suppose we measure $$w_2$$ in different units: define $$\tilde w_2 = 10\, w_2$$, and write the weights as $$\tilde w = (w_1,\ \tilde w_2)$$. This changes nothing about the problem. Every weight vector has the same loss as before,
 
@@ -212,24 +213,16 @@ $$
 \qquad D = \mathrm{diag}(1, 100),
 $$
 
-with $$D$$ for *diagonal*: it rescales each weight on its own, so a change of 0.1 in $$w_2$$ counts as much as a change of 1 in $$w_1$$. With this norm in the penalty, setting the gradient of $$g^\top\Delta + \frac{1}{2\eta}\Delta^\top D\,\Delta$$ to zero gives $$\Delta = -\eta\, D^{-1} g = -\eta\,(g_1,\ g_2/100)$$, exactly the new-units step. So the Euclidean norm, which treats every weight as if it were in the same units, is a choice we made implicitly, and on our loss it is the whole difference between 346 steps and one.
+with $$D$$ for *diagonal*: it rescales each weight on its own, so a change of 0.1 in $$w_2$$ counts as much as a change of 1 in $$w_1$$. With this norm in the penalty, setting the gradient of $$g^\top\Delta + \frac{1}{2\eta}\Delta^\top D\,\Delta$$ to zero gives $$\Delta = -\eta\, D^{-1} g = -\eta\,(g_1,\ g_2/100)$$, exactly the new-units step. And $$D = \mathrm{diag}(1, 100)$$ is our Hessian, so $$\lVert\cdot\rVert_D$$ is §1's H-norm: gradient descent in $$\tilde w$$ is Newton's method. So the Euclidean norm, which treats every weight as if it were in the same units, is a choice we made implicitly, and on our loss it is the whole difference between 346 steps and one.
 
 ![Choosing units is choosing a norm](/assets/posts/shape-of-a-step/p2fig1_units.svg)
 *The same gradient $$g = (0.8,\ 6)$$, at $$w = (0.8,\ 0.06)$$, under two norms: the Euclidean norm (left) picks $$-g$$, far off the direction toward $$w^\ast$$, while $$\lVert\cdot\rVert_D$$ (right) picks exactly that direction.*
 
-Why do the two choices differ so much when $$-g$$ is the same vector in both panels? The rule is the same in both: among steps of size 1, take the one that lowers the forecast the most. Only the distance that defines size 1 differs. Under $$\lVert\cdot\rVert_2$$, a change of 1 in $$w_1$$ and a change of 1 in $$w_2$$ are the same distance, so the best direction is $$-g$$. Under $$\lVert\cdot\rVert_D$$, a change in $$w_2$$ counts ten times as much, and $$-g = (-0.8,\ -6)$$ is mostly a change in $$w_2$$. Measured in $$\lVert\cdot\rVert_D$$, a unit step along $$-g$$ lowers the forecast by 0.61; the unit step toward $$w^\ast$$ lowers it by 1, the most any unit step can.
+Why do the two choices differ when $$-g$$ is the same vector in both panels? The rule is the same in both: among steps of size 1, take the one that lowers the forecast the most. Only what counts as size 1 differs. Under $$\lVert\cdot\rVert_D$$, a change in $$w_2$$ counts ten times as much as the same change in $$w_1$$, and $$-g$$ is mostly a change in $$w_2$$, so a step of size 1 along $$-g$$ is short. Leaning toward $$w_1$$ allows a longer step of the same size, and the best one points straight at $$w^\ast$$.
 
-**The gradient fixes how much each step lowers the forecast; the norm fixes which steps count as size 1. Steepest descent takes the size-1 step that lowers the forecast the most, so the same gradient under a different norm gives a different step.**
+### A tilted bowl: rotate, then rescale
 
-### Why one step: κ measures a mismatch
-
-Why does $$\lVert\cdot\rVert_D$$ reach the minimizer in one step? Its unit ball has the shape of the level sets of $$L$$, so the steepest descent direction points straight at $$w^\ast$$. That is no coincidence: on our loss $$D = \mathrm{diag}(1, 100)$$ is exactly the Hessian, so $$\lVert\cdot\rVert_D$$ is §1's H-norm, and gradient descent in the new units is Newton's method.
-
-This changes how we should read $$\kappa$$. For any positive diagonal $$D$$, steepest descent under $$\lVert\cdot\rVert_D$$ is gradient descent in the units $$\tilde w = D^{1/2} w$$ (our $$\tilde w$$ above), where the Hessian is $$D^{-1/2} H D^{-1/2}$$. Its eigenvalues are the curvatures that set the speed, so the condition number that counts is $$\kappa_D = \lambda_{\max}/\lambda_{\min}$$ of $$D^{-1/2} H D^{-1/2}$$. Part 1's $$\kappa$$ is $$\kappa_I$$, the Euclidean norm's. On our loss, $$D^{-1/2} H D^{-1/2} = I$$, so $$\kappa_D = 1$$. So $$\kappa_D$$ measures how badly the unit ball of $$\lVert\cdot\rVert_D$$ fits the level sets of the loss: $$\kappa_I = 100$$ for a disk against ellipses 10 times longer than wide, and 1 for a perfect fit.
-
-### Sign descent removes the 100 without knowing it
-
-The change of units needed us to know the curvature 100. Sign descent does not. It relies on one feature of our loss: $$H$$ is diagonal (its eigenvectors are the coordinate axes). Nothing mixes the two weights, so each gradient entry is its own weight times the curvature along that weight: $$g_1 = 1 \cdot w_1$$ and $$g_2 = 100 \cdot w_2$$.
+Now tilt the bowl by 30°: the tilted loss is $$L(R^\top w)$$, with Hessian $$RHR^\top$$. Its curvatures are still 1 and 100, but along tilted axes, so $$RHR^\top$$ has non-zero entries off the diagonal (right-hand drawing below).
 
 <div class="side-by-side" markdown="1">
 
@@ -267,25 +260,44 @@ The change of units needed us to know the curvature 100. Sign descent does not. 
 
 </div>
 
-*Level sets (blue) and the Hessian's eigenvectors (black), with the 10 to 1 stretch drawn smaller so the shapes stay visible. Left: our loss. Right: the same bowl tilted by 30°, Question 2's case.*
+*Level sets (blue) and the Hessian's eigenvectors (black), with the 10 to 1 stretch drawn smaller so the shapes stay visible. Left: our bowl, $$H$$ diagonal (its eigenvectors are the coordinate axes). Right: the same bowl tilted by 30°.*
 
-The curvatures are positive, and multiplying by a positive number changes a number's magnitude but never its sign. So the curvature shows up only in the magnitudes, $$\lvert g_2\rvert = 100\,\lvert w_2\rvert$$, while each sign is the sign of its weight, $$\mathrm{sign}(g_i) = \mathrm{sign}(w_i)$$, which says only which side of the minimizer that weight is on. Sign descent keeps the signs and discards the magnitudes, so on our loss its update is $$w \leftarrow w - \eta\,\mathrm{sign}(w)$$, and the 100 never reaches it. It moves exactly as it would on $$\tfrac{1}{2}(a\, w_1^2 + b\, w_2^2)$$ for any $$a, b > 0$$, for instance on $$\tfrac{1}{2}(w_1^2 + w_2^2)$$, whose level sets are circles.
+Rescaling each weight on its own no longer makes this bowl round: it stretches along the coordinate axes, and the bowl's axes are not the coordinate axes. So first rotate the coordinates back by 30°, onto the bowl's own axes, the eigenvectors of its Hessian; there the Hessian is $$\mathrm{diag}(1, 100)$$ again. Then rescale the second coordinate by 10, as before, and the bowl is round. Gradient descent in these coordinates lands in one step, and translated back to $$w$$ its step is Newton's step, $$-(RHR^\top)^{-1} g$$.
 
-**Pause and predict:** in Part 1, the steep weight capped the learning rate at 0.02 for both weights. What caps the learning rate now?
+![Rotate, then rescale: the coordinates that make a tilted bowl round](/assets/posts/shape-of-a-step/p2fig5_round_coordinates.svg)
+*Rotate onto the bowl's eigenvectors, rescale each axis by √λ, and the bowl is round: gradient descent there points straight at w\*, which is Newton's method. (Drawn with curvatures 1 and 9 so the shape is visible.)*
 
-Nothing about the curvature. Every step has max-norm size exactly $$\eta$$, so sign descent cannot blow up at any learning rate.
+In general, write the Hessian as $$H = Q\Lambda Q^\top$$, with its eigenvectors in the columns of $$Q$$ and its curvatures on the diagonal of $$\Lambda$$. In the coordinates $$z = \Lambda^{1/2} Q^\top w$$ (rotate by $$Q^\top$$, then rescale) the bowl is round, and gradient descent's step there, translated back to $$w$$, is $$-\eta\, H^{-1} g$$. **Newton's method is gradient descent in the coordinates that make the bowl round.**
 
-The curvature drops out differently from the change of units, which removed κ by fitting the level sets. The max norm's square never fits an ellipse, so sign descent cannot land in one step. What it has instead is an invariance: $$\mathrm{sign}(Dg) = \mathrm{sign}(g)$$ for every positive diagonal $$D$$. With $$H$$ diagonal, $$g = Hw$$ is such a rescaling of $$w$$, so each weight moves toward 0 by $$\eta$$, whatever its curvature. Starting from $$\lvert w_i\rvert \le 1$$, the halving learning rate bisects each weight, $$\lvert w_i^{(t)}\rvert \le 2^{-t}$$, whatever κ.
+### κ in the chosen coordinates
 
-What sign descent cannot do is settle at a fixed learning rate, because its step does not shrink near the minimizer: each weight ends up hopping across 0, a distance $$\eta$$ each time, forever. Hence the shrinking schedule.
+This also says what κ measures. For any positive definite $$D$$, steepest descent under $$\lVert\Delta\rVert_D = \sqrt{\Delta^\top D\,\Delta}$$ is gradient descent in the coordinates $$D^{1/2} w$$, where the Hessian is $$D^{-1/2} H D^{-1/2}$$. Its eigenvalues are the curvatures that set the speed, so the condition number that counts is $$\kappa_D = \lambda_{\max}/\lambda_{\min}$$ of $$D^{-1/2} H D^{-1/2}$$: how far from round the bowl is in the chosen coordinates. Part 1's κ is $$\kappa_I$$, the Euclidean norm's, and $$D = H$$ gives $$\kappa_D = 1$$, which is Newton.
 
-That answers Question 1. **When $$H$$ is diagonal, the curvatures only rescale the gradient's entries, and sign descent's step ignores every positive rescaling, so its step count does not depend on κ, even though its square never fits the level sets.**
+A diagonal $$D$$, one scale per weight, is the rescale step without the rotation. That is Part 1's diagonal method: steepest descent under $$\lVert\cdot\rVert_D$$ with $$D = \mathrm{diag}(H)$$. On our bowl $$\mathrm{diag}(H) = H$$, so it is Newton. Under Part 1's 45° tilt, $$\mathrm{diag}(H) = (50.5,\ 50.5)$$, a multiple of the identity: it rescales nothing, and the method is gradient descent again.
+
+Put together: **changing coordinates is changing the norm, and $$\kappa_D$$ measures how far from round the bowl is in the chosen coordinates. Rescaling each weight makes the bowl round only when $$H$$ is diagonal; a tilted bowl also needs the rotation.**
 
 ---
 
-## 3. Question 2: why a tilt hurts sign descent but not gradient descent <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#question-2-why-a-tilt-hurts-sign-descent}
+## 3. Question 1: why throwing away the magnitudes helps <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#question-1-why-throwing-away-the-magnitudes-helps}
 
-Question 1's answer came with a condition: $$H$$ is diagonal. Tilt the bowl by 30°: the tilted loss is $$L(R^\top w)$$, whose Hessian is $$RHR^\top$$, and we keep calling the optimizer's coordinates $$w$$, as in the figure below. $$RHR^\top$$ has non-zero entries off the diagonal (the right-hand drawing above), so each gradient entry mixes both weights. What does that do to sign descent's step?
+How can sign descent, which keeps only the signs of the gradient's entries, have a cost that does not depend on κ at all, when gradient descent's grows like κ? §2's rescaling needed us to know the curvature 100. Sign descent gets the rescaling for free.
+
+On our bowl $$H$$ is diagonal, so nothing mixes the two weights: each gradient entry is its own weight times the curvature along that weight, $$g_1 = 1 \cdot w_1$$ and $$g_2 = 100 \cdot w_2$$.
+
+The curvatures are positive, and multiplying by a positive number changes a number's magnitude but never its sign. So the curvature shows up only in the magnitudes, $$\lvert g_2\rvert = 100\,\lvert w_2\rvert$$, while each sign is the sign of its weight, $$\mathrm{sign}(g_i) = \mathrm{sign}(w_i)$$, which says only which side of the minimizer that weight is on. Sign descent keeps the signs and discards the magnitudes, so on our loss its update is $$w \leftarrow w - \eta\,\mathrm{sign}(w)$$, and the 100 never reaches it. It moves exactly as it would on $$\tfrac{1}{2}(a\, w_1^2 + b\, w_2^2)$$ for any $$a, b > 0$$, for instance on $$\tfrac{1}{2}(w_1^2 + w_2^2)$$, whose level sets are circles.
+
+Behind this is an invariance: $$\mathrm{sign}(Dg) = \mathrm{sign}(g)$$ for every positive diagonal $$D$$, and with $$H$$ diagonal, $$g = Hw$$ is such a rescaling of $$w$$. Starting from $$\lvert w_i\rvert \le 1$$, the halving learning rate therefore bisects each weight, $$\lvert w_i^{(t)}\rvert \le 2^{-t}$$, whatever κ. And the steep weight caps no learning rate, since every step has max-norm size exactly $$\eta$$.
+
+Sign descent cannot land in one step, though: the max norm's square never fits an ellipse, and $$-\mathrm{sign}(w)$$ points straight at $$w^\ast$$ only when $$\lvert w_1\rvert = \lvert w_2\rvert$$. And it cannot settle at a fixed learning rate, because its step does not shrink near the minimizer: each weight ends up hopping across 0, a distance $$\eta$$ each time, forever. Hence the shrinking schedule.
+
+That answers Question 1. **When $$H$$ is diagonal, the curvatures only rescale the gradient's entries, and sign descent's step ignores every positive rescaling: it gets §2's rescale step for free, so its step count does not depend on κ.**
+
+---
+
+## 4. Question 2: why a tilt hurts sign descent but not gradient descent <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#question-2-why-a-tilt-hurts-sign-descent}
+
+Question 1's answer came with a condition: $$H$$ is diagonal. On the tilted bowl $$L(R^\top w)$$ of §2, with the optimizer's coordinates still called $$w$$, it fails: each gradient entry mixes both weights. In §2's terms, a tilted bowl needs the rotation before the rescaling, and a per-weight method can only rescale. What does that do to sign descent's step?
 
 ![Why tilting the bowl hurts sign descent](/assets/posts/shape-of-a-step/p2fig4_sign_rotation.svg)
 *Same weights $$w = (0.754,\ 0.493)$$. With $$H$$ diagonal (left), sign descent's step points close to the direction toward $$w^\ast$$. Tilt the bowl 30° (right) and it points more than 90° away and moves away from $$w^\ast$$, while gradient descent's step stays within 90° and still gets closer.*
@@ -294,17 +306,17 @@ With $$H$$ diagonal, these weights have $$g = (0.75,\ 49.3)$$. Both entries are 
 
 Gradient descent gets the same misleading entry: its step $$-\eta\, g$$ also increases $$w_1$$. But it moves $$w_1$$ by $$1.72\,\eta$$ and $$w_2$$ by $$4.78\,\eta$$, so the wrong-way move is the smaller one. A short enough step gets closer to $$w^\ast$$ exactly when it is less than 90° from the direction toward $$w^\ast$$, and gradient descent's step is 77° from it. Sign descent rounds every entry to $$\pm 1$$, so its wrong-way move in $$w_1$$ is as large as its move in $$w_2$$, and its step is 102° from it: it moves away. Steps like this one are what make sign descent slower than gradient descent on the tilted bowl.[^45]
 
-In terms of norms, the answer is short. Sign descent's invariance needs $$g$$ to be a positive diagonal rescaling of $$w$$, and that holds exactly when $$H$$ is diagonal. A tilt breaks it, and no diagonal $$D$$ can repair it: $$D^{-1/2}(RHR^\top)D^{-1/2}$$ stays off-diagonal for every positive diagonal $$D$$, so $$\kappa_D > 1$$. Gradient descent needs no such invariance. Because $$\lVert R\Delta\rVert_2 = \lVert\Delta\rVert_2$$ for every rotation $$R$$, a rotated disk is the same disk, and its step on the tilted loss is just $$R$$ times its step on the untilted one. A rotated square is a different set, so sign descent's corner changes.
+In terms of norms: sign descent's invariance needs $$g$$ to be a positive diagonal rescaling of $$w$$, and that holds exactly when $$H$$ is diagonal. A tilt breaks it, and no diagonal $$D$$ can repair it: $$D^{-1/2}(RHR^\top)D^{-1/2}$$ stays off-diagonal for every positive diagonal $$D$$, so $$\kappa_D > 1$$. Gradient descent needs no such invariance. Because $$\lVert R\Delta\rVert_2 = \lVert\Delta\rVert_2$$ for every rotation $$R$$, a rotated disk is the same disk, and its step on the tilted loss is just $$R$$ times its step on the untilted one. A rotated square is a different set, so sign descent's corner changes.
 
-Sign descent is not alone in this. Call a norm **per-weight** if flipping the sign of any one entry of $$\Delta$$ does not change $$\lVert\Delta\rVert$$; its unit ball is then symmetric about every coordinate axis. The max norm and $$\lVert\cdot\rVert_D$$ are per-weight. The Euclidean norm is per-weight too, and up to scale it is the only norm a rotation leaves unchanged. A per-weight unit ball can be stretched along each coordinate axis but not turned, so it can match the level sets only when their axes are the coordinate axes, that is, when $$H$$ is diagonal. Part 1's diagonal method is steepest descent under $$\lVert\cdot\rVert_D$$ with $$D = \mathrm{diag}(H)$$, which is why it broke under Part 1's 45° tilt. The limit applies to every optimizer whose norm is per-weight, Adam included (Part 3).
+Sign descent is not alone in this. Call a norm **per-weight** if flipping the sign of any one entry of $$\Delta$$ does not change $$\lVert\Delta\rVert$$; its unit ball is then symmetric about every coordinate axis. The max norm and every $$\lVert\cdot\rVert_D$$ with diagonal $$D$$ are per-weight. The Euclidean norm is per-weight too, and up to scale it is the only norm a rotation leaves unchanged. A per-weight unit ball can be stretched along each coordinate axis but not turned. Part 1's diagonal method failed under the tilt for the same reason, and the limit applies to every optimizer whose norm is per-weight, Adam included (Part 3).
 
-That answers Question 2. **A per-weight norm can stretch to fit each weight's scale but cannot turn, so it can ignore the curvature only when $$H$$ is diagonal; the Euclidean norm, up to scale the only norm a rotation leaves unchanged, never notices a tilt.**
+That answers Question 2. **A per-weight norm can stretch to fit each weight's scale but cannot turn, so it can ignore the curvature only when $$H$$ is diagonal; the Euclidean norm never notices a tilt.**
 
 ---
 
-## 4. Where this leaves us <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#where-this-leaves-us}
+## 5. Where this leaves us <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#where-this-leaves-us}
 
-If the norm is the whole story, which norm should an optimizer use? The ideal one is the H-norm, whose unit ball has the shape of the level sets. On our quadratic loss it fits everywhere, because the curvature is the same at every point. On any other loss the second-order Taylor model is accurate only near the current weights, so the H-norm fits only nearby and has to be recomputed after every step. And for $$n$$ weights, $$H$$ has $$n^2$$ entries. So practical optimizers settle for a norm that does not need the Hessian.
+If the norm is the whole story, which norm should an optimizer use? The ideal one is the H-norm. On our quadratic loss it makes the bowl round everywhere; on any other loss the second-order Taylor model is accurate only near the current weights, so the H-norm has to be recomputed after every step. And for $$n$$ weights, $$H$$ has $$n^2$$ entries. So practical optimizers settle for a norm that does not need the Hessian.
 
 In this table of the optimizers so far, the columns are norms and the rows say what the step is computed from (momentum's step is gradient descent's step with $$g$$ replaced by its running sum $$v$$):
 
@@ -313,9 +325,9 @@ In this table of the optimizers so far, the columns are norms and the rows say w
 | **Current gradient only** | gradient descent | Newton | sign descent (max norm) |
 | **Past gradients too** | momentum (running sum) | — | **?** |
 
-There is a hole in the table, and it is where most of deep learning trains. Plain sign descent is rare in practice; most networks train with RMSProp and Adam, which use per-weight norms. Adam fills the hole. Write sign descent's step entry by entry as $$-\eta\, g_i/\lvert g_i\rvert$$: Adam replaces $$g_i$$ in the numerator with a running average of gradients, and $$\lvert g_i\rvert$$ in the denominator with the square root of a running average of squared gradients. With the averages switched off ($$\beta_1 = \beta_2 = 0$$) and $$\epsilon = 0$$, Adam's denominator is just $$\lvert g_i\rvert$$, and Adam becomes sign descent; its averages matter once gradients are noisy, which is [Part 3](/2026/12/08/shape-of-a-step-3-noise.html). Muon, in Part 4, leaves per-weight norms behind and chooses a norm for each weight matrix.
+The hole in the table is where most of deep learning trains: plain sign descent is rare in practice, and most networks train with RMSProp and Adam, which use per-weight norms. Adam fills the hole. Write sign descent's step entry by entry as $$-\eta\, g_i/\lvert g_i\rvert$$: Adam replaces $$g_i$$ in the numerator with a running average of gradients, and $$\lvert g_i\rvert$$ in the denominator with the square root of a running average of squared gradients. With the averages switched off ($$\beta_1 = \beta_2 = 0$$) and $$\epsilon = 0$$, Adam's denominator is just $$\lvert g_i\rvert$$, and Adam becomes sign descent; its averages matter once gradients are noisy, which is [Part 3](/2026/12/08/shape-of-a-step-3-noise.html). Muon, in Part 4, leaves per-weight norms behind and chooses a norm for each weight matrix.
 
-So the thread from Part 1 ends here. **Every optimizer in the table is steepest descent under a norm, and a norm removes κ in one of two ways: by fitting the level sets (the H-norm, at the cost of $$n^2$$ numbers) or by ignoring each weight's scale (sign descent, for free); the second needs $$H$$ diagonal, so a tilt breaks it, and no per-weight norm can follow the tilt.**
+So the thread from Part 1 ends here. **Every optimizer in the table is steepest descent under a norm, and a norm removes κ in one of two ways: by making the bowl round (the H-norm, which rotates and rescales, at the cost of $$n^2$$ numbers) or by ignoring each weight's scale (sign descent, for free). The second needs $$H$$ diagonal, so a tilt breaks it, and no per-weight norm can do the rotation.**
 
 [^45]: At 45° sign descent does much better than at 30°, and beats gradient descent again, because the square's corners then point along the Hessian's eigenvectors. That is a special alignment; 30° is a generic tilt.
 
