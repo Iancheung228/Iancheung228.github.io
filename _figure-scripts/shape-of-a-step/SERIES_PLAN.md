@@ -1,0 +1,61 @@
+# Series narrative plan v3 (after two validation rounds)
+
+## Spine
+Every step in this series is chosen the same way: minimize the linear forecast of the loss, with a penalty (or a limit) on the step's size. Two choices then distinguish every optimizer:
+1. **How the step's size is measured (the norm).** In the limit form, this decides the step's direction: gradient descent keeps the gradient's direction; sign descent normalizes each entry on its own; Muon normalizes each of a layer's singular directions on its own. Newton alone measures the step with the true curvature, which turns the gradient straight at the minimizer of the bowl, at a cost of n² numbers.
+2. **What goes into the step (averaging).** The current gradient, or a running average of past gradients (momentum, Adam, Muon).
+
+The series follows what each choice buys and what it misses, on one running bowl. Part 1 shows the problem and the expensive answer; Part 2 gives the language (norms) and the cheap per-entry answer and its limit (a tilt); Part 3 shows what averaging does once gradients are noisy; Part 4 combines both for a weight matrix.
+
+Reader's driving question: "Newton points the step at the minimizer by using the curvature. What can a cheap optimizer do instead, and what does each cheap choice cost?"
+
+## Question chain
+- P1: Why does gradient descent crawl? → one learning rate serves every curvature; averaging past gradients (momentum) helps and is untouched by a tilt; Newton uses the true curvature. → "Newton's measure of the step is exact but costs n². What other ways to measure a step are there?"
+- P2: → a norm decides what a step of size 1 is; ellipse-shaped norms are changes of coordinates (rescale, or rotate then rescale, = Newton); the square (max norm) normalizes each entry: sign descent, which on an axis-aligned bowl moves every weight toward its minimizer at the same pace whatever its curvature; a tilt costs it that, while gradient descent is unaffected by tilts. → (a) real gradients are noisy, and sign descent normalizes one noisy reading (P3); (b) for a layer, is there a normalization that a change of storage can't spoil (P4)?
+- P3: Why does nobody train with plain sign descent? → a noisy reading's sign is unreliable and every sign step pays the curvature cost; RMSProp normalizes by a running size, giving long steps to readings likely right; averaging the numerator first makes the sign reliable while the signal is steady and lags near the minimizer: averaging trades noise for lag; Adam does both. → "Adam still normalizes entry by entry, so how a layer is stored changes its step."
+- P4: → two engineers store one layer differently; gradient descent's step agrees, Adam's doesn't; measure a layer by its largest effect on an input (spectral norm): the steepest step normalizes each singular direction, UVᵀ = (GGᵀ)^{-1/2}G, the matrix version of sign(g) = (g²)^{-1/2}g; it agrees across storage like gradient descent and ignores the gradient's singular values like sign descent; Muon averages first (momentum), then normalizes, with Part 3's trade-off. Close: three ways to pick a direction (curvature, per entry, per singular direction) and their costs.
+
+## Part 1, "Why gradient descent zigzags"
+Hook: the zigzag figure; one learning rate per weight lands in one step, one shared rate needs 346 (the series' only headline number). No syllabus list.
+1. Which step? Forecast + penalty; Δ = −ηg. Both penalties in this post are ½ΔᵀMΔ: gradient descent's M = I/η assumes one curvature, 1/η, in every direction.
+2. One η, two curvatures: factors on the gap to w*; Ian's dilemma (stay convergent, go fast) as a min–max problem; V-plot; slider diagram; cost grows with κ. End on what the reader sees: at the best η the steep weight's gradient flips sign every step, the flat weight's never does.
+3. Averaging past gradients (momentum, a running sum): where a gradient keeps its sign the sum grows, where it flips the sum shrinks, so the flat direction gets a larger effective learning rate, read from how the gradient changes over time rather than from the curvature (the tuned η and β still use the curvature extremes; say so). The surprise (it swings harder) told plainly. Because it is built from gradient steps, a tilt doesn't change it. κ still matters; exact analysis collapsed.
+4. Newton: M = H; one step on a bowl; near a minimizer with H ≻ 0 the loss is close to a bowl; n² numbers.
+5. Close: the two penalties side by side; "a step can be measured in different ways"; map v1 (rows: current gradient / running average; columns: gradient descent's measure / Newton's measure). Hand-off question.
+Moves out: diagonal method and tilt → P2; sign descent, fig7, its footnote → P2.
+
+## Part 2, "Measuring a step: norms"
+Thesis: a norm says what a step of size 1 is, and that choice decides the step. Two kinds appear: ellipse-shaped norms, which are changes of coordinates, and the square, which is not.
+1. In what units should w₂ be measured? Rescale w₂ by 10: the bowl is round; gradient descent there lands in one step; translated back, it is Newton. Choosing units chose a norm. Define norm, unit ball, steepest descent in both forms (penalty, and limit ‖Δ‖ ≤ η; Part 4 uses the limit form). Panels: disk (gradient descent), ellipse (Newton).
+2. Tilt the bowl 30°: per-weight units can't make it round; rotate onto the eigenvectors, then rescale (p2fig5): Newton is gradient descent in the coordinates where the bowl is round. The diagonal method rescales without rotating; at 30° it removes little of κ (at 45°, none; footnote).
+3. A norm that is not a change of units: the max norm, a square. Its steepest step (limit form) normalizes each entry: −η sign(g) = −η (g²)^{-1/2} g. On an axis-aligned bowl gᵢ/|gᵢ| = sign(wᵢ − wᵢ*): the step depends only on which side of w* each weight is, so every weight moves η toward its minimizer, whatever its curvature; the halving learning rate supplies the distance; κ stops mattering. fig7 left panel.
+4. A tilt: sign(g) no longer says which side of w* each weight is on; the step can point more than 90° away from the minimizer (fig4, 102°), while gradient descent's step always stays within 90° and behaves the same at every tilt; fig7 right panel. Precise statements: no per-weight norm (Euclidean included) can produce Newton's step on a tilted bowl, because a per-weight norm's step never moves a weight against its own gradient entry and Newton's must (at the fig4 point); only the Euclidean norm's step turns with every rotation; the max norm's step turns only with sign flips and permutations. Where per-weight scales are right: when the curvature's directions roughly line up with the weights.
+5. Close: map v2 (per-weight column, "?"); two open items: noise (P3), a normalization a layer's storage can't spoil (P4).
+Out: Adam's formula (one clause stays); recap → two sentences; κ_D collapsed and said in words where used.
+
+## Part 3, "Why nobody trains with sign descent"
+Hook: sign descent ignored κ on the bowl; nobody trains with it. Real gradients are noisy readings, and sign descent normalizes one reading at a time.
+1. A reading g = ḡ + ξ has the right sign with probability Φ(|s|), s = ḡ/σ.
+2. A sign step's expected loss change: the gain shrinks as s falls while the curvature cost ½λη² (the curvature term of Part 1's model) stays; below a threshold the loss rises. Scaling, not tables.
+3. The best step proportional to the reading: the factor s²/(1+s²), as a reference.
+4. RMSProp normalizes by a running size, g/√v: long steps go to the readings most likely right; it reallocates the curvature cost rather than removing it. Effect size; batch size. On the bowl the magnitudes carried curvature times distance; under noise they also carry evidence.
+5. Average first: sign of a running average, sign(m). While the signal is steady, averaging raises the reading's signal-to-noise and the sign is right far more often, so the descent is faster; near the minimizer the average lags the changing signal and the weights overshoot: averaging trades noise for lag (new figure; verified in checks/average_then_sign.py). Adam = average first, then normalize by the running size, m/√v. Its stability (collapsed): with √v frozen as P on a quadratic, stable iff η·λ_max(P⁻¹H) < 2(1+β₁)/(1−β₁), against 2 for RMSProp.
+6. Close: map v3 (rows = what the numerator is built from; columns = which norm). Adam normalizes entry by entry, so how a layer is stored changes its step → P4.
+Cuts: "Pause and predict"; repeated "Adam reduces to sign descent"; number tables → scaling (one collapsed table at most).
+
+## Part 4, "Muon, or the sign of a matrix"
+1. Two engineers store one layer differently (B's inputs rotated: one rotation applied to every column of W, a tilt of a special kind). Gradient descent's step is the same layer either way; Adam's is not.
+2. Then why not gradient descent? Its step is proportional to the gradient: by the SVD its singular values are proportional to σᵢ, so a few directions take most of the step (Jordan's observation about real layers). Wanted: a step that ignores the gradient's singular values, as sign descent ignores magnitudes, and agrees across storage, as gradient descent does.
+3. A size for a layer: the spectral norm, the most the step can change the output for an input of unit length.
+4. Its steepest step (limit form): the square in singular-value space, Part 2's square one level up; UVᵀ (proof collapsed; unique when G has full rank). Centrepiece: UVᵀ = (GGᵀ)^{-1/2}G beside sign(g) = (g²)^{-1/2}g: each normalizes the gradient by its own size, per entry or per singular direction (GGᵀ is not the Hessian: this is the matrix version of sign descent, not of Newton; Shampoo in a footnote). Passes the engineers' test. Scope: the spectral norm is unchanged by rotations of a layer's inputs and outputs, not by every rotation of its entries, so Part 2's result stands; Muon asks only for the invariances a layer's storage needs.
+5. Computing it without an SVD: Newton–Schulz, a polynomial in the singular values (not Newton's method); rough, which is fine.
+6. Muon in practice: momentum, then orthogonalize: Part 3's average-first, with its noise-for-lag trade. Map v4. Close: three ways to choose a direction and their costs: Newton (the curvature, (mn)² numbers for a layer), Adam (per entry, 2mn stored numbers, no matrix products), Muon (per singular direction, a Gram matrix on the smaller side and a few matrix products). For a single vector UVᵀ = g/‖g‖ (normalized gradient descent): Muon's gain comes from a layer's matrix structure.
+Cuts: "The budget" re-derivation (one paragraph pointing to Part 2); the algorithm box before motivation (moves after beat 4); "Hold that question"; "Pause and predict"; metaphors (budget, starve, loud/quiet, shadow, stretch in disguise, shared pot); √κ in the close; κ(G) renamed. Fix: under Y = XW inputs along uᵢ go to outputs along vᵢ (U is the input side), and the proof's B_ij sends input direction i to output direction j.
+Optional (decision): a matrix bowl ½‖(W − W*)X‖² with rotated input covariance, to compare gradient descent, Adam and Muon on one loss.
+
+## Recurring devices
+- The map: planted in P1 (2×2), one column or cell per part; rows frozen as what the numerator is built from (current gradient / running average); columns = the norm; one line under each column saying how it picks the direction (keeps it / per entry / per singular direction / the curvature).
+- Running examples: the bowl (P1–P2); the tilted bowl at 30° everywhere (45° only in a footnote); P3's model = the bowl's flat weight with noise (say so); P4's engineers = a tilt of a special kind (say so).
+- Figure family: unit ball, dashed −g, solid d*, one style in P2 (disk, ellipse, square) and P4 (square in singular-value space). One colour per method in new or changed figures.
+- One glossary in P1's notation box, frozen: factor; κ only for the Hessian; diagonal method; per-weight norm (unchanged by flipping the sign of any one entry); "moves a weight against its gradient entry"; "agrees across storage"; reading/signal/noise/s (P3 only); penalty form and limit form; distinct symbols for momentum's sum and RMSProp's second moment; ‖·‖₂ Euclidean, a distinct symbol for the spectral norm.
+- Numbers: 346 once, in P1's hook; everything else as scaling or mechanism.

@@ -25,7 +25,7 @@ import figstyle as fs
 fs.apply()
 D = np.diag([1.0, 100.0])
 T = 3000
-N_SHOW = 60
+N_SHOW = 30
 W0 = np.array([np.cos(np.radians(78)), np.sin(np.radians(78))])
 ETA_GD = 2 / 101
 
@@ -105,8 +105,8 @@ for ax, H, deg, sd, gd, title in (
     L0 = 0.5 * W0 @ H @ W0
     ax.contour(X, Y, Lg, levels=L0 * np.array([0.01, 0.04, 0.16, 0.36, 0.64, 1.0]),
                colors=fs.CONTOUR_LINE, linewidths=0.7, zorder=1)
-    path(ax, gd, fs.GD, 2.2, 0.5)
-    path(ax, sd, fs.SIGN, 3.8, fs.LW_THIN)
+    path(ax, gd, fs.GD_LIGHT, 1.6, 0.4)   # light, thin: the dense zigzag stays in the background
+    path(ax, sd, fs.SIGN, 4.2, 1.3)
     fs.dot(ax, *W0, fs.INK, zorder=6)
     ax.plot(0, 0, marker="+", ms=10, mew=1.6, color=fs.INK, zorder=6)
     ax.set_xlim(*LIM_X); ax.set_ylim(*LIM_Y); ax.set_aspect("equal")

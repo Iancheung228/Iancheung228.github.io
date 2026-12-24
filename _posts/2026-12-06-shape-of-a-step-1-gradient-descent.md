@@ -6,20 +6,19 @@ date: 2026-12-06
 
 
 {% include shape-of-a-step-style.html %}
-*This series starts with the most basic optimizer there is, plain gradient descent, and asks what goes wrong with it. Then it follows the fixes people developed, one at a time: momentum, Newton's method, sign descent, RMSProp, Adam, and finally Muon. Each answers a weakness of the one before; the goal is to see why each idea makes sense, not just what the update rule is.*
-
-Part 1 starts at the beginning. We look at gradient descent, find its biggest weakness (one learning rate has to fit every direction, so in a narrow valley it zigzags), and see how far momentum and Newton's method go toward fixing it. Along the way we find that gradient descent and Newton differ in only one place: how each measures the size of a step. Part 2 follows that thread, and Parts 3 and 4 carry on through RMSProp and Adam to Muon.
+*Newton's method finishes a quadratic bowl in one step; gradient descent at its best learning rate needs hundreds. This series explains that gap and how optimizers from momentum to Muon close it.*
 
 ---
 
 ## In this post, we will go over: {#in-this-post-we-will-go-over}
 
 1. [The optimization problem setup used throughout the series](#the-setup)
-2. [Gradient descent, and the model of the loss it minimizes](#gradient-descent)
-3. [Gradient descent's problem: one learning rate, two curvatures](#one-learning-rate-two-curvatures)
-4. [Momentum: a step with memory](#momentum)
-5. [Newton: using the real curvature](#newton-using-the-real-curvature)
-6. [What's left, and a first look at sign descent](#whats-left-and-a-first-look-at-sign-descent)
+2. [The perfect step: Newton's method](#newton)
+3. [Why a large network can't afford Newton's step](#the-cost-of-newton)
+4. [Gradient descent: the curvature replaced by one number](#gradient-descent)
+5. [Gradient descent's problem: one learning rate, two curvatures](#one-learning-rate-two-curvatures)
+6. [Momentum: a step with memory](#momentum)
+7. [Two choices: how a step is measured, and what goes into it](#two-choices)
 
 ---
 
@@ -49,18 +48,18 @@ $$
 L(w_1, w_2) = \tfrac{1}{2}\left(w_1^2 + 100\, w_2^2\right) .
 $$
 
-We call $$w_2$$, the weight with the larger curvature (100 against 1), the **steep weight**, and $$w_1$$ the **flat weight**. In this simple, closed-form example, a person can easily see that the global minimizer is $$w^\ast = (0, 0)$$. But we will see that gradient descent, the most basic method (§2), takes 346 steps to get 1000 times closer, even at its best setting. Other methods do better: momentum (§4) gets there far faster, and Newton's method (§5), which uses the curvatures, reaches $$w^\ast$$ in one step.
+We call $$w_2$$, the weight with the larger curvature (100 against 1), the **steep weight**, and $$w_1$$ the **flat weight**. In this simple, closed-form example, a person can easily see that the global minimizer is $$w^\ast = (0, 0)$$. Newton's method (§2), which uses the curvatures, reaches $$w^\ast$$ in one step. But we will see that gradient descent, the most basic method (§4), takes 346 steps to get 1000 times closer, even at its best setting. Momentum (§6) gets there far faster.
 
 ![Gradient descent zigzagging down a narrow valley](/assets/posts/shape-of-a-step/fig0_zigzag.svg)
 *Gradient descent at its best setting, started at (6, 0.8) for visibility: after 60 steps it is still zigzagging in the steep weight w₂ and far from w\* along the flat weight w₁.*
 
-**This post is about the gap between one step and 346: where it comes from, and what it costs to close it.**
+**This post is about that gap: where it comes from, and what it costs to close it.**
 
-## 2. Gradient descent <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#gradient-descent}
+## 2. The perfect step: Newton's method <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#newton}
 
 Back to the question: which step $$\Delta$$ makes $$L(w + \Delta)$$ as small as possible? Answering it exactly would mean knowing $$L$$ everywhere, which is the whole problem again. What we can compute is local: at $$w$$, the loss, its gradient $$g$$, and, at a price, the Hessian $$H$$.
 
-Gradient descent, Newton's method and sign descent all follow the same recipe: **build a simple model of the loss that is accurate near $$w$$, and take the step that minimizes the model.**
+Newton's method and gradient descent follow the same recipe: **build a simple model of the loss that is accurate near $$w$$, and take the step that minimizes the model.**
 
 ### Taylor expansion and approximation: a local model of the loss {#a-model-of-the-loss}
 
@@ -73,9 +72,62 @@ L(w + \Delta) \;=\; L(w) \;+\; \underbrace{g^\top \Delta}_{\text{gradient}}
 \;+\; \cdots
 $$
 
-The gradient says how fast the loss changes; the Hessian says how fast the *gradient* changes, which is how strongly the loss curves. For a quadratic loss like our bowl, the expansion is exact for any step: the Hessian is constant and every higher derivative is zero. A real network's loss is not quadratic, and the model can only be trusted near $$w$$.
+The gradient says how fast the loss changes; the Hessian says how fast the *gradient* changes, which is how strongly the loss curves.
 
-In practice we rarely have the full expansion: for a large network the Hessian is too expensive to compute, so gradient descent keeps only the gradient term, the linear **forecast** $$L(w) + g^\top \Delta$$. But the forecast is only an approximation: accurate near $$w$$, increasingly wrong farther away. On its own it has no minimum either; it keeps going down as long as we walk against $$g$$, however far that takes us. So we add a **penalty** that grows with the square of the step's size, which keeps the step near $$w$$, where the forecast can be trusted, and minimize
+Newton's method keeps the expansion up to the curvature term, the **second-order Taylor model** $$L(w) + g^\top \Delta + \tfrac{1}{2}\Delta^\top H \Delta$$, and takes the step that minimizes it.
+
+How do we find that minimizer? When $$H$$ is positive definite, as on a bowl, the model is a quadratic in $$\Delta$$ that opens upward, so its lowest point is where its derivative is zero. So we take the derivative with respect to $$\Delta$$, set it to zero, and solve for $$\Delta$$.
+
+<div class="box-derivation" markdown="1">
+
+The derivative with respect to $$\Delta$$, set to zero:
+
+$$
+\nabla_{\Delta}\Big(g^\top \Delta + \tfrac{1}{2}\,\Delta^\top H \Delta\Big)
+\;=\; g + H\Delta \;=\; 0
+\qquad\Longrightarrow\qquad
+\Delta = -H^{-1} g .
+$$
+
+</div>
+
+That gives us one step. At the new point the gradient and the Hessian have changed, so the model is out of date: we build a fresh model there and minimize it again. Doing this over and over, with a new local model at every step, is Newton's method:
+
+<div class="box-algorithm" markdown="1">
+
+**Newton's method.** Repeat:
+
+1. Compute the gradient $$g = \nabla L(w)$$ and the Hessian $$H = \nabla^2 L(w)$$.
+2. Take the step $$\Delta = -H^{-1} g$$, that is, $$w \leftarrow w - H^{-1} g$$.
+
+</div>
+
+On our bowl, $$H = \mathrm{diag}(1, 100)$$ and $$g = (w_1, 100\, w_2)$$, so
+
+$$
+H^{-1} g = \left(\tfrac{1}{1}\, w_1,\; \tfrac{1}{100} \cdot 100\,
+w_2\right) = (w_1, w_2), \qquad w - H^{-1}g = (0, 0) .
+$$
+
+One step, from anywhere. That is no accident: on a quadratic every derivative beyond the second is zero, so the second-order Taylor model *is* the loss. $$H^{-1}$$ divides each weight's slope by that weight's own curvature, the steep weight's by 100 and the flat weight's by 1. And a bowl is not a special case: near a minimizer $$w^\ast$$ where $$H(w^\ast)$$ is positive definite, Taylor's theorem makes $$L$$ close to the bowl with that Hessian, and, if $$H$$ is Lipschitz near $$w^\ast$$ (for instance, if $$L$$ is three times continuously differentiable), Newton's step differs from the step to $$w^\ast$$ by an amount that shrinks like the square of the distance to $$w^\ast$$.
+
+**Newton's step minimizes the second-order Taylor model, curvature included; on a bowl that model is the loss, so one step lands on $$w^\ast$$.**
+
+## 3. Why a large network can't afford Newton's step <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#the-cost-of-newton}
+
+If Newton's step lands on a bowl's minimizer in one step, and nearly does near any minimizer, why do large networks train with gradient descent and its relatives instead?
+
+The answer is size. The Hessian of $$n$$ weights has $$n^2$$ entries: for a network with 100 million weights, that's $$10^{16}$$ numbers, far more than an accelerator's memory holds. And the step needs $$H^{-1} g$$, the solution of the linear system $$H\Delta = -g$$, which standard elimination computes in a number of operations that grows like $$n^3$$. Both costs come back at every step, because on a loss that is not quadratic $$H$$ changes from point to point.
+
+Other ways to measure a step are Part 2's subject; this post replaces the curvature term with the cheapest thing there is, one number.
+
+**Newton's step needs all $$n^2$$ numbers of $$H$$, and a linear solve with them, at every step; for a large network the curvature term must be replaced by something cheap.**
+
+## 4. Gradient descent: the curvature replaced by one number <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#gradient-descent}
+
+What is left of the model once the curvature term is gone, and what do we put in its place?
+
+Without $$H$$, we keep only the gradient term, the linear **forecast** $$L(w) + g^\top \Delta$$. But the forecast is only an approximation: accurate near $$w$$, increasingly wrong farther away. On its own it has no minimum either; it keeps going down as long as we walk against $$g$$, however far that takes us. So in place of the curvature term $$\tfrac{1}{2}\Delta^\top H\Delta$$ we put the simplest term of the same form, $$\tfrac{1}{2}\Delta^\top M\Delta$$ with $$M = I/\eta$$: a **penalty** $$\tfrac{1}{2\eta}\lVert\Delta\rVert^2$$ that grows with the square of the step's size, which keeps the step near $$w$$, where the forecast can be trusted. We minimize
 
 $$
 \min_{\Delta}\; \underbrace{g^\top \Delta}_{\text{forecast: go
@@ -88,11 +140,9 @@ $$\eta > 0$$ sets the penalty's strength: a small $$\eta$$ means a heavy penalty
 ![Forecast plus penalty](/assets/posts/shape-of-a-step/fig1_forecast_penalty.svg)
 *One weight. Gradient descent's step is the minimizer of forecast plus penalty, a quadratic in Δ; the forecast alone has no minimizer.*
 
-How do we find that minimizer? Forecast plus penalty is a quadratic in $$\Delta$$ that opens upward, so its lowest point is where its derivative is zero. So we take the derivative with respect to $$\Delta$$, set it to zero, and solve for $$\Delta$$.
+The objective is again a quadratic in $$\Delta$$ that opens upward, so we set its derivative to zero:
 
 <div class="box-derivation" markdown="1">
-
-The derivative with respect to $$\Delta$$, set to zero:
 
 $$
 \nabla_{\Delta}\Big(g^\top \Delta + \frac{1}{2\eta}\lVert \Delta \rVert^2\Big)
@@ -101,11 +151,9 @@ $$
 \Delta = -\eta\, g .
 $$
 
-The objective is a quadratic in $$\Delta$$ with Hessian $$I/\eta$$, which is positive definite, so this stationary point is its minimizer.
-
 </div>
 
-That gives us one step. At the new point the gradient has changed, so the forecast is out of date: we build a fresh forecast plus penalty there and minimize it again. Doing this over and over, with a new local model at every step, is gradient descent:
+Repeated at each new point, this is gradient descent:
 
 <div class="box-algorithm" markdown="1">
 
@@ -116,11 +164,11 @@ That gives us one step. At the new point the gradient has changed, so the foreca
 
 </div>
 
-Notice the penalty's form: $$\tfrac{1}{2\eta}\lVert\Delta\rVert^2 = \tfrac{1}{2}\,\Delta^\top\big(\tfrac{1}{\eta} I\big)\Delta$$ is the Taylor curvature term with $$H$$ replaced by $$\tfrac{1}{\eta} I$$. **Gradient descent minimizes forecast plus penalty, and the penalty is itself a curvature term: it assumes the loss curves at $$1/\eta$$ in every direction.**
+With $$M = I/\eta$$, the model assumes the loss curves at $$1/\eta$$ in every direction, while our bowl curves at 1 and 100. **Gradient descent is Newton's step with the curvature replaced by one number, $$1/\eta$$, in every direction.**
 
-## 3. Gradient descent's problem: one learning rate, two curvatures <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#one-learning-rate-two-curvatures}
+## 5. Gradient descent's problem: one learning rate, two curvatures <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#one-learning-rate-two-curvatures}
 
-Let's run gradient descent on our bowl and watch each weight.
+What does that one number cost? Let's run gradient descent on our bowl and watch each weight.
 
 <div class="box-derivation box-example" markdown="1">
 
@@ -166,7 +214,7 @@ Factor per step: $$1-100\,\eta$$
 
 </div>
 
-The two weights never interact. Each step simply multiplies each weight by a fixed number, its **factor**, so after $$t$$ steps a weight is its starting value times $$(\text{factor})^t$$. What the factor really multiplies is the weight's **gap** to the minimizer, $$w_i - w_i^\ast$$; our bowl has $$w^\ast = 0$$, so the gap is the weight itself. Centre the bowl anywhere, $$L = \tfrac{1}{2}\sum_i \lambda_i (w_i - w_i^\ast)^2$$, and the slope becomes $$\lambda_i (w_i - w_i^\ast)$$: the same algebra multiplies the gap, not the weight, by the factor. Everything comes down to the size of that factor. For a weight with curvature $$\lambda$$:
+The two weights never interact. Each step simply multiplies each weight by a fixed number, its **factor**, so after $$t$$ steps a weight is its starting value times $$(\text{factor})^t$$. (For a bowl centred at $$w^\ast$$, read each $$w_i$$ as its **gap** $$w_i - w_i^\ast$$ to the minimizer; on our bowl the gap is the weight itself.) Everything comes down to the size of that factor. For a weight with curvature $$\lambda$$:
 
 $$
 \text{factor} = 1-\eta\lambda .
@@ -221,17 +269,24 @@ This is a **min–max problem**: the inner max finds the weight that is convergi
 
 3. Solve $$0.6^t = 1/1000$$: $$t = \ln 1000/\ln(1/0.6) \approx 13.5$$, so **14 steps**.
 
+![How fast can gradient descent go](/assets/posts/shape-of-a-step/fig2_v_curves.svg)
+*The gentle bowl: the absolute value of each weight's factor against η. The two V's cross at η = 0.4, at 0.6.*
+
 </details>
 
 </div>
 
-The exercise's lesson holds for any bowl. Call the eigenvector of $$H$$ with the largest curvature the **steep direction** and the one with the smallest the **flat direction** (on our bowl, the $$w_2$$ and $$w_1$$ axes):
+The exercise's lesson holds for any bowl. Write $$H = Q\Lambda Q^\top$$ (eigenvectors in $$Q$$, curvatures in $$\Lambda$$) and measure the weights in eigen-coordinates, $$u = Q^\top(w - w^\ast)$$. Then gradient descent becomes $$u \leftarrow (I - \eta\Lambda)\,u$$: one factor $$1 - \eta\lambda_i$$ per eigen-coordinate, exactly as for our two weights. In particular, tilting the bowl by a rotation $$R$$ only rotates the run: from the rotated start, every step is the old step rotated by $$R$$. The same holds for momentum (§6), whose running sum and step are built from gradients alone.
 
-- The steep direction caps the learning rate. Its V is narrow: past $$\eta = 2/\lambda_{\max}$$ its factor's absolute value exceeds 1, and it blows up.
-- The flat direction sets the wait. Its V is wide: under that cap its factor stays above $$1 - 2\lambda_{\min}/\lambda_{\max}$$, close to 1 when the curvatures are far apart.
+Call the eigenvector with the largest curvature the **steep direction** and the one with the smallest the **flat direction** (on our bowl, the $$w_2$$ and $$w_1$$ axes). The steep direction caps the learning rate: past $$\eta = 2/\lambda_{\max}$$ it blows up. The flat direction sets the wait: under that cap its factor stays above $$1 - 2\lambda_{\min}/\lambda_{\max}$$, close to 1 when the curvatures are far apart.
 
-![How fast can gradient descent go](/assets/posts/shape-of-a-step/fig2_v_curves.svg)
-*The gentle bowl: the absolute value of each weight's factor against η. The two V's cross at η = 0.4, at 0.6.*
+The best $$\eta$$ sits where the two V's cross, and how bad that is depends only on how different the curvatures are.
+
+<div class="box-definition" markdown="1">
+
+The **condition number** of a bowl is the ratio of its largest curvature to its smallest, $$\kappa = \lambda_{\max}(H)/\lambda_{\min}(H)$$. Ours has $$\kappa = 100$$.
+
+</div>
 
 <style>
 /* interactive V-curve diagram */
@@ -282,7 +337,7 @@ The exercise's lesson holds for any bowl. Call the eigenvector of $$H$$ with the
 <p class="vplay-stats" id="vplay-stats"></p>
 </div>
 
-*Drag the learning rate and watch which V is on top: the dark band is the worst factor, the one that sets the pace. Then raise the condition number κ = λ<sub>max</sub>/λ<sub>min</sub> (the flat curvature stays at 1, so κ is the steep one): the steep V narrows, the ceiling falls, and the best possible worst factor, (κ−1)/(κ+1), climbs toward 1.*
+*Drag the learning rate and watch which V is on top: the dark band is the worst factor, the one that sets the pace. Then raise the condition number κ = λ<sub>max</sub>/λ<sub>min</sub> (the flat curvature stays at 1, so κ is the steep one): the steep V narrows, the ceiling falls, and the best possible worst factor climbs toward 1.*
 
 <script>
 (function(){
@@ -372,14 +427,6 @@ The exercise's lesson holds for any bowl. Call the eigenvector of $$H$$ with the
 })();
 </script>
 
-The best $$\eta$$ sits where the two V's cross, and how bad that is depends only on how different the curvatures are.
-
-<div class="box-definition" markdown="1">
-
-The **condition number** of a bowl is the ratio of its largest curvature to its smallest, $$\kappa = \lambda_{\max}(H)/\lambda_{\min}(H)$$. Ours has $$\kappa = 100$$.
-
-</div>
-
 <div class="box-derivation" markdown="1">
 
 The best $$\eta$$ solves $$\min_{\eta}\, \max_i\, \lvert 1 - \eta\lambda_i\rvert$$. Since $$\lvert 1-\eta\lambda\rvert$$ is convex in $$\lambda$$, its maximum over $$[\lambda_{\min}, \lambda_{\max}]$$ is at an endpoint, so only the flat and steep directions matter. By the exercise's crossing argument, the max is smallest where their V's cross:
@@ -395,44 +442,39 @@ $$
 
 </div>
 
-For our bowl, $$\kappa = 100$$: the best $$\eta$$ is $$2/101$$, the factor is $$99/101 \approx 0.980$$. Each step removes only about 2% of what's left, which is why getting 1000 times closer takes 346 steps. In general each step removes about $$2/\kappa$$, so the step count grows like $$\kappa$$.
+For our bowl, $$\kappa = 100$$: the best $$\eta$$ is $$2/101$$, the factor is $$99/101 \approx 0.980$$. Each step removes only about 2% of what's left; in general about $$2/\kappa$$, so the step count grows like $$\kappa$$.
 
-Now look at what that learning rate does to the steep weight. $$2/101$$ is almost twice the $$1/100$$ that would suit it, and only 1% below $$0.02$$, where it starts to blow up. Its factor is $$1 - 200/101 \approx -0.98$$, so every step it overshoots 0 and flips sign, barely shrinking. **That is why gradient descent zigzags: its fastest setting holds the steep direction at the edge of blowing up, so that the flat direction can crawl a little faster.**
+Now look at what that learning rate does to the steep weight. $$2/101$$ is almost twice the $$1/100$$ that would suit it, and only 1% below $$0.02$$, where it starts to blow up. Its factor is $$1 - 200/101 \approx -0.98$$, so every step it overshoots 0 and flips sign, barely shrinking. That is why gradient descent zigzags: its fastest setting holds the steep direction at the edge of blowing up, so that the flat direction can converge a little faster.
 
-So the trouble is not which learning rate we pick but that there is only one. **One learning rate must serve the steep and flat directions at once, so gradient descent's cost grows like $$\kappa$$.**
+So the trouble is not which learning rate we pick but that there is only one. On our bowl, Newton's step in effect gives each weight its own learning rate, $$\eta = 1$$ for the flat weight and $$\eta = 1/100$$ for the steep one, and both reach 0 in one step.
 
-The obvious fix is to give each weight its own learning rate: $$\eta = 1$$ for the flat weight and $$\eta = 1/100$$ for the steep one, and both reach 0 in one step. There are two catches. First, a rate matched to a curvature needs that curvature, and measuring it takes second derivatives, which is expensive for a network with millions of weights. Second, per-weight rates only work when the steep and flat directions line up with the weights themselves (§5). Optimizers like Adam do give each weight its own rate, but they estimate it from the gradients alone, as later parts show.
+**One learning rate must serve the steep and flat directions at once, so the cost grows like $$\kappa$$, and at the best $$\eta$$ the steep weight's gradient flips sign every step while the flat weight's never does.**
 
 ---
 
-## 4. Momentum: a step with memory <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#momentum}
+## 6. Momentum: a step with memory <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#momentum}
 
-Gradient descent uses only the newest gradient. Can the ones it has already seen help, without learning anything about the curvature? Look at the two factors at the best learning rate, $$+0.980$$ for the flat weight and $$-0.980$$ for the steep one:
-
-- The steep weight's gradient flips sign every step: up, down, up, down. That's the zigzag.
-- The flat weight's gradient points the same way every step. That's the slow progress along the valley.
-
-So what if each step added up the last several gradients, instead of using only the newest one? That is **momentum**, Polyak's "heavy ball" method from 1964[^1]. It keeps a running sum $$v$$ of past gradients, multiplying the older ones by $$\beta$$ (between 0 and 1) every step, and steps along it:
+Gradient descent uses only the newest gradient. Can the ones it has already seen help, without learning anything about the curvature? §5 ended on what they look like: the steep weight's alternate in sign, the flat weight's all point the same way. So what if each step added up the last several gradients, instead of using only the newest one? That is **momentum**, Polyak's "heavy ball" method from 1964[^1]. It keeps a running sum $$m$$ of past gradients, multiplying the older ones by $$\beta$$ (between 0 and 1) every step, and steps along it:
 
 <div class="box-algorithm" markdown="1">
 
-**Momentum (heavy ball).** Start with $$v = 0$$. Repeat: compute $$g = \nabla L(w)$$, then update
+**Momentum (heavy ball).** Start with $$m = 0$$. Repeat: compute $$g = \nabla L(w)$$, then update
 
 $$
-v \leftarrow \beta\, v + g, \qquad w \leftarrow w - \eta\, v .
+m \leftarrow \beta\, m + g, \qquad w \leftarrow w - \eta\, m .
 $$
 
 </div>
 
-Unrolled, it does what §2 said: a gradient descent step plus a fraction $$\beta$$ of the previous step.
+Unrolled, it is a gradient descent step plus a fraction $$\beta$$ of the previous step.
 
 <div class="box-derivation" markdown="1">
 
-With step numbers, $$v^{(t+1)} = \beta\, v^{(t)} + g^{(t)}$$ and $$w^{(t+1)} = w^{(t)} - \eta\, v^{(t+1)}$$. The second rule, one step earlier, says $$-\eta\, v^{(t)} = w^{(t)} - w^{(t-1)}$$, the previous step. So
+With step numbers, $$m^{(t+1)} = \beta\, m^{(t)} + g^{(t)}$$ and $$w^{(t+1)} = w^{(t)} - \eta\, m^{(t+1)}$$. The second rule, one step earlier, says $$-\eta\, m^{(t)} = w^{(t)} - w^{(t-1)}$$, the previous step. So
 
 $$
 \begin{aligned}
-w^{(t+1)} &= w^{(t)} - \eta\left(\beta\, v^{(t)} + g^{(t)}\right) \\
+w^{(t+1)} &= w^{(t)} - \eta\left(\beta\, m^{(t)} + g^{(t)}\right) \\
 &= w^{(t)} \;\underbrace{-\;\eta\, g^{(t)}}_{\text{plain gradient
 step}} \;+\; \underbrace{\beta\,\left(w^{(t)} -
 w^{(t-1)}\right)}_{\text{a fraction of the last step}} .
@@ -441,26 +483,28 @@ $$
 
 </div>
 
-The running sum also filters gradients by how consistently they point one way: a gradient that keeps its sign builds $$v$$ up to $$g/(1-\beta)$$, and one that flips keeps it at $$g/(1+\beta)$$ in absolute value. So the first gets an **effective learning rate** $$\eta/(1-\beta)$$, and the second only $$\eta/(1+\beta)$$.
+The running sum filters gradients by how consistently they point one way: for a constant $$g$$, $$m \to g/(1-\beta)$$; for an alternating $$\pm g$$, $$\lvert m\rvert \to \lvert g\rvert/(1+\beta)$$. So the first gets an **effective learning rate** $$\eta/(1-\beta)$$, and the second only $$\eta/(1+\beta)$$. This is a heuristic: real gradients shrink as the weights converge.
 
 ![Momentum as a filter](/assets/posts/shape-of-a-step/fig5_momentum_filter.svg)
-*The running sum v ← βv + g, with β = 81/121 ≈ 0.67, fed a gradient of fixed magnitude that keeps its sign (flat weight) or flips sign (steep weight). The first builds v up to about 3 gradients; the second holds it near ±0.6.*
+*The running sum m ← βm + g, with the tuned β = 81/121 ≈ 0.67, fed a gradient of fixed magnitude that keeps its sign (flat weight) or flips sign (steep weight). The first builds v up to about 3 gradients; the second holds it near ±0.6.*
 
-You might expect the zigzag to cancel, the path to smooth out, and the trip to get faster. Let's run it, with the settings derived in the Extra below ($$\beta = 81/121 \approx 0.67$$, $$\eta = 4/121 \approx 0.033$$).
+You might expect the zigzag to cancel, the path to smooth out, and the trip to get faster. Let's run it, with the tuned values derived in the Extra ($$\beta = 81/121 \approx 0.67$$, $$\eta = 4/121 \approx 0.033$$).
 
 ![Gradient descent vs momentum paths](/assets/posts/shape-of-a-step/fig4_paths.svg)
-*The first 56 steps of each, from the same start, at each method's best settings. Gradient descent is still crawling along the flat weight w₁; momentum has reached w\*, after swinging much harder in the steep weight w₂.*
+*The same number of steps of each, from the same start, at each method's best settings. Gradient descent is still far from w\* along the flat weight w₁; momentum has reached w\*, after swinging much harder in the steep weight w₂.*
 
-Momentum gets 1000 times closer in 56 steps instead of 346. But look at the path. It isn't smoother at all. It swings **harder** across the valley before it settles. So what happened to the zigzag cancelling?
+Momentum gets 1000 times closer long before gradient descent does. But look at the path: it isn't smoother at all. It swings **harder** across the valley before it settles. So what happened to the zigzag cancelling?
 
-The filter wasn't spent on smoothing the path. It was spent on buying a bigger learning rate. Momentum's $$\eta = 0.033$$ would make plain gradient descent explode (its limit was 0.02). But the steep weight's gradient flips, so its effective learning rate is only $$\eta/(1+\beta) = 2/101$$, exactly gradient descent's best. It blows up when that exceeds $$2/\lambda$$, that is, when $$\eta\lambda > 2(1+\beta)$$, and the tuned $$\eta$$ sits about 1% inside that edge, just as gradient descent's did. The flat weight's gradient keeps its sign, so it gets $$\eta/(1-\beta) = 0.1$$, five times what gradient descent could afford.
+The filter didn't smooth the path. It allowed a bigger learning rate. Momentum's $$\eta = 0.033$$ would make plain gradient descent explode (its limit was 0.02). But the steep weight's gradient flips, so its effective learning rate is only $$\eta/(1+\beta) = 2/101$$, exactly gradient descent's best. It blows up when that exceeds $$2/\lambda$$, that is, when $$\eta\lambda > 2(1+\beta)$$, and the tuned $$\eta$$ sits about 1% inside that edge, just as gradient descent's did. The flat weight's gradient keeps its sign, so it gets $$\eta/(1-\beta) = 0.1$$, five times what gradient descent could afford. Taken literally, the heuristic would give the flat weight a factor of $$1 - 0.1 = 0.9$$; the exact analysis gives every direction the better factor $$\sqrt\beta \approx 0.818$$, and that is the one to trust.
 
-The effective-learning-rate argument is approximate; the exact accounting, and why the cost then grows like $$\sqrt\kappa$$ instead of $$\kappa$$, is folded below.
+Which weight gets the larger effective learning rate is read from how its gradient changes over time, not from its curvature. The tuning still needs $$\lambda_{\min}$$ and $$\lambda_{\max}$$ (Extra), just as gradient descent's $$2/101$$ did.
+
+$$\kappa$$ still sets the cost: the exact accounting, folded below, shows it growing like $$\sqrt\kappa$$ instead of $$\kappa$$.
 
 <details class="extra-section" id="exactly-how-much-momentum-helps" markdown="1">
 <summary><b>Extra: exactly how much momentum helps</b></summary>
 
-The effective-learning-rate argument would give the flat weight a factor of $$1 - 0.1 = 0.9$$. The exact answer is better. With momentum each direction has two factors whose product is always $$\beta$$; at the tuned setting both have absolute value $$\sqrt\beta = 9/11 \approx 0.818$$, whatever the curvature, instead of gradient descent's worst 0.980. That is gradient descent's formula $$(\kappa-1)/(\kappa+1)$$ with $$\kappa$$ replaced by $$\sqrt\kappa$$ Here is why.
+With momentum each direction has two factors whose product is always $$\beta$$; at the tuned setting both have absolute value $$\sqrt\beta = 9/11 \approx 0.818$$, whatever the curvature, instead of gradient descent's worst 0.980. That is gradient descent's formula $$(\kappa-1)/(\kappa+1)$$ with $$\kappa$$ replaced by $$\sqrt\kappa$$. Here is why.
 
 **Position and last step.** Without momentum, where a weight goes next depends only on where it is now. Its state is one number, its position, so each step multiplies it by one factor. With momentum it also matters how the weight was moving, its last step. Two numbers of state means **two** factors.
 
@@ -522,7 +566,7 @@ $$
 It's the same formula with $$\kappa$$ replaced by $$\sqrt\kappa$$. **Momentum behaves like gradient descent on a bowl whose condition number is $$\sqrt\kappa$$.** For our bowl $$\sqrt\kappa = 10$$, so the factor is $$9/11 \approx 0.818$$ instead of $$0.980$$: each step removes about 18% of what's left instead of 2%. The tuning gives $$\eta = 4/(10+1)^2 = 4/121$$ and $$\beta = 81/121$$. No method that only uses gradients can do fundamentally better on large problems like this[^2].
 
 <details markdown="1">
-<summary><b>Exercise and caveats: check the circle, why 56 and not 35, noise, and optimality</b></summary>
+<summary><b>Exercise and caveats: check the circle, why the run is slower than 0.818 per step, noise, and optimality</b></summary>
 
 **Check the circle.** With $$\beta = 81/121$$ and $$\eta = 4/121$$, find the roots for $$\lambda = 1$$, $$\lambda = 100$$ and $$\lambda = 10$$.
 
@@ -530,15 +574,13 @@ It's the same formula with $$\kappa$$ replaced by $$\sqrt\kappa$$. **Momentum be
 - $$\lambda = 100$$: $$1+\beta-100\eta = -198/121$$, a repeated root at $$-0.818$$.
 - $$\lambda = 10$$: $$1+\beta-10\eta = 162/121$$, and $$(162/121)^2 < 4\beta$$, so the roots are complex, each of absolute value $$\sqrt\beta \approx 0.818$$.
 
-**Why 56 and not 35.** A factor of 0.818 per step alone predicts about 35 steps. But at the best tuning, the two extreme directions sit exactly on the window's edges, where the two roots meet. That's *critical damping*. A repeated root adds a factor that grows with $$t$$. Starting from rest, the steep direction follows exactly $$(1 + 20t/11)(-9/11)^t$$, and that growing factor costs about 20 extra steps.
+**Why the run is slower than 0.818 per step predicts.** At the best tuning, the two extreme directions sit exactly on the window's edges, where the two roots meet. That's *critical damping*. A repeated root adds a factor that grows with $$t$$. Starting from rest, the steep direction follows exactly $$(1 + 20t/11)(-9/11)^t$$, so the run is slower than $$\sqrt\beta$$ per step predicts.
 
-**Too little, too much.** With $$\beta$$ too small, the extreme roots stay real and the flat direction still crawls. With $$\beta$$ too large, $$\sqrt\beta$$ creeps toward 1 and the oscillation takes a long time to die out.
-
-**The tuning isn't free.** Both gradient descent's best $$\eta = 2/101$$ and momentum's settings use the flattest and steepest curvatures. Momentum's *update* knows nothing about curvature, but the best tuning does.
+**Too little, too much.** With $$\beta$$ too small, the extreme roots stay real and the flat direction still converges slowly. With $$\beta$$ too large, $$\sqrt\beta$$ creeps toward 1 and the oscillation takes a long time to die out.
 
 **Noise.** Everything here uses exact gradients. In stochastic gradient descent each gradient is a noisy mini-batch estimate, and the $$\sqrt\kappa$$ speed-up does not carry over in general[^3]. For small learning rates, momentum then behaves much like the stochastic method without momentum at a learning rate of $$\eta/(1-\beta)$$[^4].
 
-**Optimality.** The $$\sqrt\kappa$$ lower bound holds for standard gradient-based methods on high-dimensional problems[^2]. (On a tiny 2-weight bowl, conjugate gradient finishes in 2 steps.) Heavy-ball momentum reaches that rate on quadratic bowls like ours, but can fail on other smooth, strongly convex losses[^5]. Nesterov's accelerated method is the one that reaches it in general.
+**Optimality.** The $$\sqrt\kappa$$ lower bound holds for standard gradient-based methods on high-dimensional problems[^2]. (On a low-dimensional bowl like ours, conjugate gradient lands exactly on $$w^\ast$$.) Heavy-ball momentum reaches that rate on quadratic bowls like ours, but can fail on other smooth, strongly convex losses[^5]. Nesterov's accelerated method is the one that reaches it in general.
 
 </details>
 
@@ -548,84 +590,23 @@ Gabriel Goh's *Why Momentum Really Works*[^6] is a beautiful interactive treatme
 
 ---
 
-## 5. Newton: using the real curvature <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#newton-using-the-real-curvature}
+## 7. Two choices: how a step is measured, and what goes into it <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#two-choices}
 
-Gradient descent kept the true gradient but replaced the curvature $$H$$ with $$\tfrac{1}{\eta} I$$. What if we keep the real curvature instead?
+We have seen three methods. What exactly separates them?
 
-<div class="box-derivation" markdown="1">
+Gradient descent minimizes the forecast plus $$\tfrac{1}{2\eta}\lVert\Delta\rVert^2$$, which measures the step by its ordinary (Euclidean) length. Newton minimizes the same forecast plus $$\tfrac{1}{2}\Delta^\top H\Delta$$, which measures it by $$\sqrt{\Delta^\top H \Delta}$$, a length stretched by the curvature in each direction. A way of measuring a step's size is a **norm**, and $$\sqrt{\Delta^\top H \Delta}$$ is the **H-norm**; Part 2 is about that choice.
 
-Minimize the second-order Taylor model, curvature term included. On a bowl $$H$$ is positive definite, so the stationary point is the minimizer:
+Momentum made a second, separate choice: it kept gradient descent's penalty and changed what goes into the step, a running sum of past gradients instead of the current one. Scaled by $$1-\beta$$, that sum is a running average, the form Parts 3 and 4 use. Under plain length the step is parallel to what goes in, $$-g$$ or $$-m$$; under the H-norm it is $$-H^{-1}g$$. The two choices give a map, which later parts fill in:
 
-$$
-\min_{\Delta}\; g^\top \Delta + \tfrac{1}{2}\,\Delta^\top H \Delta
-\qquad\Longrightarrow\qquad
-g + H\Delta = 0 \qquad\Longrightarrow\qquad \Delta = -H^{-1} g .
-$$
+|  | Plain length (Euclidean norm) | The curvature (H-norm) |
+| --- | --- | --- |
+| **Current gradient** | gradient descent | Newton's method |
+| **Running sum or average of past gradients** | momentum | — |
+| *Direction of the step* | keeps the direction of −g | turns −g by the curvature |
 
-</div>
+**Gradient descent and Newton minimize the same forecast plus a penalty on the step, and differ only in how the penalty measures the step's size; momentum changes something else, what goes into the step.**
 
-<div class="box-algorithm" markdown="1">
-
-**Newton's method.** Repeat:
-
-1. Compute the gradient $$g = \nabla L(w)$$ and the Hessian $$H = \nabla^2 L(w)$$.
-2. Take the step $$\Delta = -H^{-1} g$$, that is, $$w \leftarrow w - H^{-1} g$$.
-
-</div>
-
-On our bowl, $$H = \mathrm{diag}(1, 100)$$ and $$g = (w_1, 100\, w_2)$$, so
-
-$$
-H^{-1} g = \left(\tfrac{1}{1}\, w_1,\; \tfrac{1}{100} \cdot 100\,
-w_2\right) = (w_1, w_2), \qquad w - H^{-1}g = (0, 0) .
-$$
-
-**One step**, from anywhere. That is no accident: on a quadratic, the second-order Taylor model *is* the loss. Every direction gets its own learning rate, $$1/\lambda_i$$, which one shared $$\eta$$ couldn't do, on any bowl at any $$\kappa$$. And a bowl is not a special case: near a minimizer $$w^\ast$$ where $$H(w^\ast)$$ is positive definite, Taylor's theorem makes $$L$$ close to the bowl with that Hessian.
-
-The catch is cost. The Hessian of $$n$$ weights has $$n^2$$ entries: for a network with 100 million weights, that's $$10^{16}$$ numbers. The cheap version, which we'll call the **diagonal method**, keeps only the diagonal of $$H$$, so each weight $$w_i$$ gets its own learning rate $$1/H_{ii}$$. On our bowl $$H$$ is diagonal, so this is exact: one step.
-
-Does the diagonal survive a tilt? Tilting the bowl means describing the same weights in rotated coordinates $$u = Rw$$, with $$R$$ a rotation. The Hessian becomes $$RHR^\top$$: same eigenvalues, so the same $$\kappa$$; only the eigenvectors rotate. (The loss is unchanged; only the coordinates change. In a network, weights whose inputs are correlated give $$H$$ off-diagonal entries, which is what a tilt looks like.) Rotated by 45°, our bowl has
-
-$$
-RHR^\top = \begin{pmatrix} 50.5 & -49.5 \\ -49.5 & 50.5 \end{pmatrix} .
-$$
-
-Gradient descent doesn't care: in $$u$$ the gradient is $$Rg$$, so its step is $$R(-\eta g)$$, the old step rotated, and the same holds for momentum. The diagonal method's numbers, 50.5 and 50.5, can no longer tell steep from flat, so it becomes gradient descent with $$\eta = 1/50.5 = 2/101$$: exactly gradient descent at its best. (Part 2 shows which optimizers notice a rotation; Part 4 comes back to it for weight matrices.) **Newton removes $$\kappa$$ from the cost by using the real curvature, at a cost of $$n^2$$ numbers; the diagonal method is cheap but breaks as soon as the bowl is tilted.**
-
----
-
-## 6. What's left, and a first look at sign descent <a class="to-toc" href="#in-this-post-we-will-go-over">↑ Contents</a> {#whats-left-and-a-first-look-at-sign-descent}
-
-Where does this leave us? Here are the four methods side by side.
-
-|  | What it knows about curvature | Extra memory | Steps on our bowl |
-| --- | --- | --- | --- |
-| Gradient descent | one curvature, $$1/\eta$$, for every direction | none | 346 |
-| Momentum | the same, plus the last step | 1 number per weight | 56 |
-| Diagonal method (per-weight learning rates) | each weight's own curvature | 1 number per weight | 1, but 346 if the bowl is tilted 45° |
-| Newton (the full Hessian) | everything | $$n^2$$ numbers | 1 |
-
-Adam also uses per-weight learning rates, but their scale comes from gradient magnitudes, not curvatures (Parts 2 and 3).
-
-Compare gradient descent's and Newton's models. Gradient descent minimizes the forecast plus $$\tfrac{1}{2\eta}\lVert\Delta\rVert^2$$, which measures the step by its ordinary length, the same in every direction. Newton minimizes the same forecast plus $$\tfrac{1}{2}\Delta^\top H\Delta$$, which measures it by $$\sqrt{\Delta^\top H \Delta}$$, a length stretched by the curvature in each direction. **Both minimize the same forecast plus a penalty on the step; the only difference is how the penalty measures the step's size.** A way of measuring a step's size is a **norm**; Part 2 is about that choice. Here is a first look at a different one.
-
-<div class="box-algorithm" markdown="1">
-
-**Sign descent.** Repeat:
-
-1. Compute the gradient $$g = \nabla L(w)$$.
-2. Update $$w \leftarrow w - \eta\,\mathrm{sign}(g)$$, with the sign taken entry by entry.
-
-</div>
-
-Sign descent throws away the magnitudes of the gradient's entries and moves every weight by the same amount, $$\eta$$. When $$H$$ is diagonal with positive curvatures, $$g_i = \lambda_i w_i$$ has the sign of $$w_i$$, so each weight simply moves toward 0 by $$\eta$$, whatever its curvature. A fixed $$\eta$$ would end up hopping around 0, so we halve it every step: $$\eta = 1/2, 1/4, 1/8, \dots$$. From any start with every $$\lvert w_i \rvert \le 1$$, this bisects each weight: $$\lvert w_i^{(t)} \rvert \le 2^{-t}$$, at any $$\kappa$$. The schedule uses the starting distance, not the curvature.[^7] Here is what that looks like, and what a tilt does to it.
-
-![Sign descent and gradient descent on the diagonal and the tilted bowl](/assets/posts/shape-of-a-step/fig7_sign_tilt.svg)
-*With H diagonal, sign descent (magenta) reaches w\* in a handful of steps while gradient descent (blue) zigzags; tilt the bowl 30° and sign descent falls behind gradient descent, whose progress is the same on both bowls. Right: the largest distance to w\* from each step on, on a log scale.*
-
-Tilted, $$\mathrm{sign}(g)$$ is no longer $$\mathrm{sign}(w)$$, and the bisection argument fails. **When $$H$$ is diagonal, sign descent's cost does not depend on $$\kappa$$ at all; tilt the bowl and it becomes slower than gradient descent.**
-
-When can throwing the magnitudes away help in general, and why does a tilt ruin it? That's where Part 2 begins.
+Newton measures a step with the curvature, which is exact but costs $$n^2$$ numbers; gradient descent measures it with plain length. What other ways to measure a step are there, and what can a cheap one do? That's where Part 2 begins.
 
 [^1]: Boris Polyak, “Some methods of speeding up the convergence of iteration methods”, *USSR Computational Mathematics and Mathematical Physics* 4(5), 1964.
 [^2]: Yurii Nesterov, *Introductory Lectures on Convex Optimization: A Basic Course*, 2004, Section 2.1.4. The bound is for methods whose steps stay in the span of past gradients, on problems with more dimensions than steps.
@@ -633,7 +614,6 @@ When can throwing the magnitudes away help in general, and why does a tilt ruin 
 [^4]: [Kun Yuan, Bicheng Ying, Ali H. Sayed, “On the influence of momentum acceleration on online learning”, JMLR 17(192), 2016.](https://jmlr.org/papers/v17/16-157.html)
 [^5]: [Laurent Lessard, Benjamin Recht, Andrew Packard, “Analysis and design of optimization algorithms via integral quadratic constraints”, SIAM Journal on Optimization, 2016.](https://arxiv.org/abs/1408.3595)
 [^6]: [Gabriel Goh, “Why Momentum Really Works”, Distill, 2017.](https://distill.pub/2017/momentum/)
-[^7]: Counts: with the halving schedule, sign descent gets 1000 times closer in a median of 10 steps at both $$\kappa = 100$$ and $$\kappa = 10{,}000$$ (gradient descent: 346 and 34,539). Tilted 30°, the best schedule found needs about 380 (gradient descent: 346). At 45° it needs about 77; 45° is a special case, which Part 2's footnote explains. Protocol: the median over 200 random starting points of length 1 (seed 1). Step $$t$$ ($$t = 0, 1, \dots$$) uses the learning rate $$\eta_0\gamma^t$$; a run counts the steps until $$\lVert w^{(t)}\rVert$$ drops below $$1/1000$$ and stays there, and is capped at 3000 steps. The untilted counts use the halving schedule, $$\eta_0 = \gamma = 1/2$$. For the tilted bowls, one $$(\eta_0, \gamma)$$ per bowl comes from a coarse grid (36 log-spaced $$\eta_0$$ in $$[0.005, 2]$$; 48 values of $$\gamma$$ in $$[0.3, 0.9995]$$, with $$1-\gamma$$ log-spaced), refined at 30° ($$\eta_0 \in [0.03, 5]$$, $$\gamma \in [0.970, 0.990]$$; best $$\eta_0 \approx 0.62$$, $$\gamma \approx 0.98$$, median about 380), excluding schedules that fail on any start. Fairness: gradient descent gets its best fixed learning rate, $$2/101$$. A schedule tuned to the curvatures would help it too ($$\eta = 1/100$$ and then $$\eta = 1$$ lands in 2 steps), but that needs the curvatures, while sign descent's halving schedule is the same for every $$\kappa$$. Tilted, sign descent loses even with its best schedule.
 
 <!-- MathJax -->
 <script type="text/javascript"

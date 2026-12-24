@@ -1,7 +1,7 @@
 """Figure 4: paths of gradient descent and momentum on L = 1/2 (w1^2 + 100 w2^2).
 
 Start (1, 1). GD: eta = 2/101. Momentum (heavy ball): beta = 81/121, eta = 4/121, v0 = 0.
-Also counts steps until ||w|| < ||w0|| / 1000.
+Also counts steps until ||w|| < ||w0|| / 1000 (printed only; no step counts on the figure).
 """
 import numpy as np
 import matplotlib.pyplot as plt
@@ -80,9 +80,7 @@ for ax, path, color, title, k in panels:
     ax.plot(0, 0, marker="+", ms=11, mew=1.8, color=fs.INK, zorder=5)
     ax.text(-0.03, -0.22, "$w^*$", ha="right", va="top")
 
-    ax.set_title(title, loc="left", fontsize=fs.FS, color=fs.INK, pad=26)
-    ax.text(0, 1.03, rf"$\|w^{{(t)}}\| < \|w^{{(0)}}\|\,/\,1000$ after {k} steps",
-            transform=ax.transAxes, ha="left", va="bottom", color=fs.INK2)
+    ax.set_title(title, loc="left", fontsize=fs.FS, color=fs.INK, pad=8)
     ax.set_xlim(*xlim)
     ax.set_ylim(*ylim)
     ax.set_xticks([0, 0.5, 1])
@@ -93,7 +91,7 @@ axes[0].set_yticks([-4, -2, 0, 2, 4])
 axes[0].set_ylabel("steep weight $w_2$")
 axes[1].tick_params(axis="y", left=False)
 axes[1].spines["left"].set_visible(False)
-axes[0].text(1.18, -3.9, f"first {N_SHOW} steps shown", ha="right", va="bottom",
+axes[0].text(1.18, -3.9, "same number of steps in both panels", ha="right", va="bottom",
              color=fs.INK2)
 
 fig.subplots_adjust(wspace=0.08)

@@ -1,4 +1,4 @@
-"""Figure 5: momentum's running sum v <- beta v + g as a filter / confidence meter.
+"""Figure 5: momentum's running sum m <- beta m + g as a filter / confidence meter.
 
 beta = 81/121 (the post's tuned value for kappa = 100).
 Left: steady gradient g = 1 every step  -> v builds up toward 1/(1-beta) = 121/40 ~ 3.0.
@@ -54,7 +54,7 @@ for ax, g, v, title in panels:
 # left panel
 a = axes[0]
 a.axhline(lim_steady, color=fs.MOM, lw=fs.LW_THIN, ls=(0, (4, 3)), zorder=1)
-a.text(T, lim_steady + 0.12, "running sum v ≈ 3.0: bigger steps",
+a.text(T, lim_steady + 0.12, "running sum m ≈ 3.0: bigger steps",
        ha="right", va="bottom")
 a.text(T, 1.12, "gradient g = 1", ha="right", va="bottom", color=fs.INK2)
 
@@ -63,7 +63,7 @@ b = axes[1]
 for s in (1, -1):
     b.axhline(s * lim_alt, color=fs.MOM, lw=fs.LW_THIN, ls=(0, (4, 3)), zorder=1)
 b.text(T, 1.12, "gradient flips ±1", ha="right", va="bottom", color=fs.INK2)
-b.text(T, 1.75, "running sum v ≈ ±0.6: smaller steps", ha="right", va="center")
+b.text(T, 1.75, "running sum m ≈ ±0.6: smaller steps", ha="right", va="center")
 
 axes[0].set_ylim(-1.35, 3.55)
 axes[0].set_yticks([-1, 0, 1, 2, 3])
