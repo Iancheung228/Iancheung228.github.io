@@ -1,0 +1,1 @@
+  30deg: GD median 346 | best SD median 391 (worst start 736) at eta0=1.68, gamma=0.9798; next: [(404, np.float64(0.603), np.float64(0.9827)), (411, np.float64(0.023), np.float64(0.9827)), (421, np.float64(0.028), np.float64(0.9827)), (422, np.float64(0.715), np.float64(0.9827))]
